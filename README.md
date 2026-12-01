@@ -45,7 +45,7 @@ Homebrew 会安装 Node.js。更新时运行 `brew update && brew upgrade jacega
 如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
 
 ```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.1-hubery/hjs-codex-hud-0.1.1.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.0-hubery/hjs-codex-hud-0.1.0.tgz
 ```
 
 ### 检查安装
