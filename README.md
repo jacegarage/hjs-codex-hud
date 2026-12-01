@@ -35,10 +35,10 @@
 ### Homebrew
 
 ```sh
-brew tap jacegarage/tap && brew install jacegarage/tap/hjs-codex-hud
+brew install jacegarage/tap/hjs-codex-hud
 ```
 
-Homebrew 会安装 Node.js。更新时运行 `brew update && brew upgrade jacegarage/tap/hjs-codex-hud`。
+Homebrew 会自动添加该配方源，并安装 Node.js。更新时运行 `brew update && brew upgrade jacegarage/tap/hjs-codex-hud`。
 
 ### GitHub 安装包
 
