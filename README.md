@@ -34,7 +34,7 @@
 
 ### Codex 插件
 
-如果已安装 Node.js 22 或更新版本，可以用 Codex 安装本项目的插件，程序随插件一起安装。
+如果已安装 Node.js 22 或更新版本，可以用 Codex 安装本项目的插件，程序随插件一起安装，入口在插件目录的 `bin/cxhud.mjs`。
 
 ```sh
 codex plugin marketplace add jacegarage/hjs-codex-hud
@@ -51,14 +51,23 @@ codex plugin add hjs-codex-hud@jacegarage
 brew install jacegarage/tap/hjs-codex-hud
 ```
 
-Homebrew 会自动添加该配方源，并安装 Node.js。更新时运行 `brew update && brew upgrade jacegarage/tap/hjs-codex-hud`。
+Homebrew 会自动添加该配方源，并安装 Node.js。更新时运行 `brew update && brew upgrade jacegarage/tap/hjs-codex-hud`。从 0.3.0 开始，使用 `cxhud` 启动和配置。
+
+如果已有同名命令，用 `type -a cxhud` 查看它来自哪里。遇到 Homebrew 链接冲突，可以跳过公共链接，再用安装目录里的程序。
+
+```sh
+brew install --skip-link jacegarage/tap/hjs-codex-hud
+"$(brew --prefix jacegarage/tap/hjs-codex-hud)/bin/cxhud" theme list
+```
+
+如果 Homebrew 已经装好了包并报告链接冲突，可以直接执行第二条。把 `theme list` 换成想运行的子命令即可。
 
 ### GitHub 安装包
 
 如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
 
 ```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.2.0-hubery/hjs-codex-hud-0.2.0.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.3.0-hubery/hjs-codex-hud-0.3.0.tgz
 ```
 
 ## 使用
@@ -67,27 +76,27 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 
 | 项目 | Homebrew 终端入口 | Codex 插件入口 |
 | --- | --- | --- |
-| 装完后得到什么 | Shell 中可运行的 `hjs-codex-hud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
-| 启用方式 | 用 `hjs-codex-hud` 启动新的 Codex 会话 | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
+| 装完后得到什么 | Shell 中可运行的 `cxhud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
+| 启用方式 | 用 `cxhud` 启动新的 Codex 会话 | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
 | 何时连接 HUD | 启动器打开窗口或登记会话。Codex 会话日志就绪后开始显示实时数据 | 由 `SessionStart` 绑定当前会话。新会话通常在首次交互时连接 |
 | cmux 中如何显示 | 启动器自动分屏 | 已信任的会话钩子自动分屏 |
-| 普通终端如何显示 | 另开一个 shell，在同一目录运行 `hjs-codex-hud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
-| 怎么换主题 | 用 `hjs-codex-hud theme list` 查编号，再运行 `hjs-codex-hud theme set B2b light` | 对 Codex 说「把 HJS HUD 改成浅色橙柚薄荷」，Skill 调用插件自带的主题命令 |
+| 普通终端如何显示 | 另开一个 shell，在同一目录运行 `cxhud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
+| 怎么换主题 | 用 `cxhud theme list` 查编号，再运行 `cxhud theme set B2b light` | 对 Codex 说「把 HJS HUD 改成浅色橙柚薄荷」，Skill 调用插件自带的主题命令 |
 | 退出后 | 启动器收回本次 HUD 窗格，独立 `watch` 随会话结束 | `SessionEnd` 回收对应 HUD，独立 `watch` 随会话结束 |
 
-两条路径共用 [HUD 主题配置](#主题)。两种都安装时，每个会话选一个启动入口即可。`hjs-codex-hud` 启动 Codex 时由启动器接管 HUD，插件会话钩子会跳过该会话，避免重复分屏。直接安装 GitHub 的发行包也走 Homebrew 一栏的终端启动方式。
+两条路径共用 [HUD 主题配置](#主题)。两种都安装时，每个会话选一个启动入口即可。`cxhud` 启动 Codex 时由启动器接管 HUD，插件会话钩子会跳过该会话，避免重复分屏。直接安装 GitHub 的发行包也走 Homebrew 一栏的终端启动方式。
 
 ### Homebrew 终端入口
 
-1. 运行 `hjs-codex-hud doctor` 检查环境。可用 `hjs-codex-hud preview --plain` 看示例。
-2. 在项目目录运行 `hjs-codex-hud`。恢复上次会话可以用 `hjs-codex-hud -- resume --last`。
-3. cmux 会自动打开下方 HUD。其他终端请另开窗格、标签页或窗口，进入同一项目目录，再运行 `hjs-codex-hud watch`。
+1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
+2. 在项目目录运行 `cxhud`。恢复上次会话可以用 `cxhud -- resume --last`。
+3. cmux 会自动打开下方 HUD。其他终端请另开窗格、标签页或窗口，进入同一项目目录，再运行 `cxhud watch`。
 
 ### Codex 插件入口
 
 1. 在项目目录运行 `codex --no-daemon`。用 `/hooks` 审查并信任 HJS Codex HUD 的 `SessionStart` 和 `SessionEnd`。
 2. 开始或恢复会话。新会话可先发一句「检查 HJS HUD」。恢复上次会话时可用 `codex --no-daemon resume --last`。
-3. cmux 会自动打开 HUD。普通终端可在 Codex 里说「给我这个项目的 HJS HUD 手动连接命令」，把 Codex 给出的 `node "<插件目录>/bin/hjs-codex-hud.mjs" watch` 命令放到同一项目目录下的第二个 shell 执行。安装时也可以加 `--json`，用输出中的 `installedPath` 找到插件目录。
+3. cmux 会自动打开 HUD。普通终端可在 Codex 里说「给我这个项目的 HJS HUD 手动连接命令」，把 Codex 给出的 `node "<插件目录>/bin/cxhud.mjs" watch` 命令放到同一项目目录下的第二个 shell 执行。安装时也可以加 `--json`，用输出中的 `installedPath` 找到插件目录。
 
 插件自动显示需要 `codex --no-daemon`，这样会话钩子可以关联启动它的终端。两条路径在同一目录有多个会话时，`watch` 会提示可选进程号，在命令末尾加对应 PID 即可。macOS 自带 Terminal 建议用新标签页或新窗口来获得独立 shell。
 
@@ -97,19 +106,19 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 | 独立 Ghostty | 手动打开第二个终端会话 | E4b 渐变与绘制进度条 |
 | macOS Terminal、iTerm2、Warp 等 | 手动打开第二个终端会话 | 文字与字符进度条 |
 
-已验证 cmux 实机和无 cmux 的独立终端会话。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `hjs-codex-hud preview --visual` 可以预览效果，按 Ctrl+C 返回。
+已验证 cmux 实机和无 cmux 的独立终端会话。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `cxhud preview --visual` 可以预览效果，按 Ctrl+C 返回。
 
 ## 主题
 
 自定义颜色放在 `~/.config/hjs-codex-hud/theme.json`，也可以用 `HJS_CODEX_HUD_THEME` 指定文件。省略的字段沿用 [E4b 默认配置](src/theme.mjs)。主题变更会随 HUD 刷新生效。可从预览页导出配置，也可以使用 CLI。
 
 ```sh
-hjs-codex-hud theme list
-hjs-codex-hud theme set B2b light
-hjs-codex-hud theme show
+cxhud theme list
+cxhud theme set B2b light
+cxhud theme show
 ```
 
-已有 `theme.json` 可通过 `hjs-codex-hud theme import <文件>` 导入。
+已有 `theme.json` 可通过 `cxhud theme import <文件>` 导入。
 
 ```json
 {
@@ -126,8 +135,8 @@ hjs-codex-hud theme show
 
 终端启动器按进程绑定会话。插件会话钩子按会话 ID 绑定，HUD 通过本机文件读取 Codex 状态。配置计数由本地 Codex 进程提供。HUD 数据留在本机。
 
-- 安装检查：终端入口运行 `hjs-codex-hud doctor`。插件入口可对 Codex 说「检查 HJS HUD」。
-- 查看单条会话：`hjs-codex-hud render <日志路径> --plain`
+- 安装检查：终端入口运行 `cxhud doctor`。插件入口可对 Codex 说「检查 HJS HUD」。
+- 查看单条会话：`cxhud render <日志路径> --plain`
 - 自定义 Codex 路径：设置 `HJS_CODEX_HUD_CODEX_BIN`
 - 卸载：终端入口运行 `brew uninstall hjs-codex-hud` 或 `npm uninstall -g hjs-codex-hud`。插件入口运行 `codex plugin remove hjs-codex-hud@jacegarage`。
 
@@ -144,10 +153,10 @@ git clone https://github.com/jacegarage/hjs-codex-hud.git
 cd hjs-codex-hud
 npm test
 npm pack
-npm install -g ./hjs-codex-hud-0.2.0.tgz
+npm install -g ./hjs-codex-hud-0.3.0.tgz
 ```
 
-运行 `hjs-codex-hud preview --plain` 检查安装。
+运行 `cxhud preview --plain` 检查安装。
 
 推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线在 macOS 上测试并试装，再上传安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 

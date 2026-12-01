@@ -5,7 +5,7 @@ description: 配置、预览或诊断 HJS Codex HUD。用户提到给 HUD 换主
 
 # 配置 HJS Codex HUD
 
-从本文件目录向上两级找到插件根目录，再用 `node "<插件根目录>/bin/hjs-codex-hud.mjs"` 执行下面的子命令。使用本插件携带的程序。macOS 需要 [Node.js](https://nodejs.org/) 22 或更新版本，可通过 Node.js 官网安装。用 `node --version` 和 HUD 的 `doctor` 自检。用带绝对路径的实参，保留引号。
+从本文件目录向上两级找到插件根目录，再用 `node "<插件根目录>/bin/cxhud.mjs"` 执行下面的子命令。使用本插件携带的程序。macOS 需要 [Node.js](https://nodejs.org/) 22 或更新版本，可通过 Node.js 官网安装。用 `node --version` 和 HUD 的 `doctor` 自检。用带绝对路径的实参，保留引号。
 
 - **看效果**：运行 `preview --plain`。结果使用合成数据。要看渐变，给用户同一程序的 `preview --visual` 命令，由用户在支持图形的终端执行。
 - **查看配置**：运行 `theme show`。询问可用配色时运行 `theme list`。主题编号可跟进度条样式 a–e，省略时使用 b。a 是方块，b 是斜块，c 是线条，d 是圆点，e 是方点。

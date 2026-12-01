@@ -101,5 +101,5 @@ export async function chooseSession(pid, cwd = process.cwd()) {
     const here = sessions.filter(session => session.cwd === path);
     if (here.length === 1) return here[0];
     if (!here.length) throw new Error('当前目录没有活动 HUD 会话。请在 Codex 所在目录运行 watch，或指定其 PID。插件模式请先信任会话钩子并开始会话。');
-    throw new Error(`当前目录有多个会话。请运行 hjs-codex-hud watch <PID>，可选 ${here.map(session => session.pid).join('、')}。`);
+    throw new Error(`当前目录有多个会话。请在 watch 后加上 PID，可选 ${here.map(session => session.pid).join('、')}。`);
 }

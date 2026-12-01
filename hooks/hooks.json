@@ -5,7 +5,7 @@
         "matcher": "startup|resume|clear|fork",
         "hooks": [{
           "type": "command",
-          "command": "command -v node >/dev/null 2>&1 || exit 0\nexec node \"${PLUGIN_ROOT}/bin/hjs-codex-hud.mjs\" _hook",
+          "command": "command -v node >/dev/null 2>&1 || exit 0\nexec node \"${PLUGIN_ROOT}/bin/cxhud.mjs\" _hook",
           "timeout": 8
         }]
       }
@@ -14,7 +14,7 @@
       {
         "hooks": [{
           "type": "command",
-          "command": "command -v node >/dev/null 2>&1 || exit 0\nexec node \"${PLUGIN_ROOT}/bin/hjs-codex-hud.mjs\" _hook",
+          "command": "command -v node >/dev/null 2>&1 || exit 0\nexec node \"${PLUGIN_ROOT}/bin/cxhud.mjs\" _hook",
           "timeout": 3
         }]
       }

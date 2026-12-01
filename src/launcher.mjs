@@ -67,7 +67,7 @@ export async function launch(entry, args) {
     const [cmuxBin, codex] = await Promise.all([
         automatic ? cmuxExecutable() : undefined, executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'),
     ]);
-    if (!codex) throw new Error('没有找到 codex，请运行 hjs-codex-hud doctor 检查。');
+    if (!codex) throw new Error('没有找到 codex，请运行 cxhud doctor 检查。');
 
     const cwd = await realpath(process.cwd());
     const directory = await newControlDirectory();

@@ -15,17 +15,17 @@ import { chooseSession, waitControl } from '../src/session-store.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-const help = `hjs-codex-hud ${version}
+const help = `cxhud ${version}
 
 用法
-  hjs-codex-hud [--] [Codex 参数]     启动 Codex，cmux 中会自动打开 HUD
-  hjs-codex-hud watch [PID]         在另一个终端窗格打开 HUD
-  hjs-codex-hud preview             显示合成示例
-  hjs-codex-hud preview --visual    在独立屏幕预览 E4b，按 Ctrl+C 退出
-  hjs-codex-hud render <日志>        从指定会话日志输出 HUD
-  hjs-codex-hud theme list|show|set|import  查看或设置主题
-  hjs-codex-hud doctor              检查安装及当前终端
-  hjs-codex-hud --version           显示版本
+  cxhud [--] [Codex 参数]     启动 Codex，cmux 中会自动打开 HUD
+  cxhud watch [PID]         在另一个终端窗格打开 HUD
+  cxhud preview             显示合成示例
+  cxhud preview --visual    在独立屏幕预览 E4b，按 Ctrl+C 退出
+  cxhud render <日志>        从指定会话日志输出 HUD
+  cxhud theme list|show|set|import  查看或设置主题
+  cxhud doctor              检查安装及当前终端
+  cxhud --version           显示版本
 
 preview 和 render 接受 --plain、--columns <列数>。`;
 
@@ -113,7 +113,7 @@ async function main(args) {
     if (command === 'preview') return preview(rest);
     if (command === 'render') {
         const { values, positionals } = opts(rest);
-        if (positionals.length !== 1 || values.visual) throw new Error('用法：hjs-codex-hud render <日志> [--plain] [--columns <列数>]。');
+        if (positionals.length !== 1 || values.visual) throw new Error('用法：cxhud render <日志> [--plain] [--columns <列数>]。');
         const data = new RolloutReader(positionals[0]).read();
         const [title, git, memory] = await Promise.all([
             titleForSession(codexHome(), data.id), gitForProject(data.cwd), memoryForHost(),
@@ -122,7 +122,7 @@ async function main(args) {
     }
     if (command === 'watch') {
         if (rest.length > 1 || (rest.length && !/^[1-9]\d*$/.test(rest[0]))) {
-            throw new Error('用法：hjs-codex-hud watch [PID]。');
+            throw new Error('用法：cxhud watch [PID]。');
         }
         return watch(await chooseSession(Number(rest[0])), { useAlternateScreen: true });
     }
@@ -131,7 +131,7 @@ async function main(args) {
             await runSessionHook(fileURLToPath(import.meta.url));
         } catch (error) {
             // HUD errors must never interrupt a Codex session.
-            if (process.env.HJS_CODEX_HUD_DEBUG === '1') console.error('hjs-codex-hud: ' + error.message);
+            if (process.env.HJS_CODEX_HUD_DEBUG === '1') console.error('cxhud: ' + error.message);
         }
         return;
     }
@@ -142,6 +142,6 @@ async function main(args) {
 try {
     process.exitCode = await main(process.argv.slice(2)) ?? 0;
 } catch (error) {
-    console.error('hjs-codex-hud: ' + error.message);
+    console.error('cxhud: ' + error.message);
     process.exitCode = 1;
 }

@@ -1,6 +1,6 @@
 {
   "name": "hjs-codex-hud",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A standalone terminal HUD for Codex CLI on macOS",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/jacegarage/hjs-codex-hud.git"
   },
   "bin": {
-    "hjs-codex-hud": "./bin/hjs-codex-hud.mjs"
+    "cxhud": "./bin/cxhud.mjs"
   },
   "files": [
     "bin",
