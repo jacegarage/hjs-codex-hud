@@ -1,0 +1,51 @@
+name: 发布到 npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 已验证的 GitHub Release 标签，例如 v0.1.1-hubery
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: 核对 GitHub Release 并发布同一个安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-hubery$ ]]; then
+            printf '无效的版本标签 %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_NAME" != "$RELEASE_TAG" || "$GITHUB_REF_TYPE" != tag ]]; then
+            printf '请从已发布的标签 %s 运行此工作流。\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+          version="${BASH_REMATCH[1]}"
+          asset="hjs-codex-hud-${version}.tgz"
+          release_dir=$(mktemp -d)
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$asset" --pattern SHA256SUMS.txt --dir "$release_dir"
+          cd "$release_dir"
+          sha256sum --strict -c SHA256SUMS.txt
+          npm install -g npm@11.20.0
+          npm publish "./$asset" --access public --registry https://registry.npmjs.org/

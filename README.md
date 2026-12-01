@@ -30,10 +30,27 @@
 
 ## 安装
 
-需要 **macOS、Node.js 22 或更新版本，以及 Codex CLI**。Git 用于读取项目状态。cmux 可选，用于自动打开和收起 HUD 窗格。
+需要 **macOS 和 Codex CLI**。Git 用于读取项目状态。cmux 可选，用于自动打开和收起 HUD 窗格。
+
+### Homebrew
 
 ```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.0-hubery/hjs-codex-hud-0.1.0.tgz
+brew tap jacegarage/tap && brew install jacegarage/tap/hjs-codex-hud
+```
+
+Homebrew 会安装 Node.js。更新时运行 `brew update && brew upgrade jacegarage/tap/hjs-codex-hud`。
+
+### GitHub 安装包
+
+如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
+
+```sh
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.1-hubery/hjs-codex-hud-0.1.1.tgz
+```
+
+### 检查安装
+
+```sh
 hjs-codex-hud doctor
 hjs-codex-hud preview
 ```
@@ -92,7 +109,7 @@ HUD 按进程绑定由它启动的会话，通过本机文件读取 Codex 状态
 - 安装检查：`hjs-codex-hud doctor`
 - 查看单条会话：`hjs-codex-hud render <日志路径> --plain`
 - 自定义 Codex 路径：设置 `HJS_CODEX_HUD_CODEX_BIN`
-- 卸载：`npm uninstall -g hjs-codex-hud`
+- 卸载：按原安装方式运行 `brew uninstall hjs-codex-hud` 或 `npm uninstall -g hjs-codex-hud`
 
 ## 致谢
 
@@ -107,11 +124,11 @@ git clone https://github.com/jacegarage/hjs-codex-hud.git
 cd hjs-codex-hud
 npm test
 npm pack
-npm install -g ./hjs-codex-hud-0.1.0.tgz
+npm install -g ./hjs-codex-hud-0.1.1.tgz
 ```
 
 运行 `hjs-codex-hud preview --plain` 检查安装。
 
 推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线在 macOS 上测试并试装，再上传安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 
-[更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
+[Homebrew 配方](https://github.com/jacegarage/homebrew-tap) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
