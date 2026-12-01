@@ -41,11 +41,11 @@ codex plugin marketplace add jacegarage/hjs-codex-hud
 codex plugin add hjs-codex-hud@jacegarage
 ```
 
-然后打开 Codex，可以直接说「检查一下我的 HUD」「列出 HUD 主题」或「把 HUD 改成浅色橙柚薄荷」。插件内置的 Skill 会调用随包程序，读取配置、预览或应用主题。
+然后运行 `codex --no-daemon`，可以直接说「检查一下我的 HUD」「列出 HUD 主题」或「把 HUD 改成浅色橙柚薄荷」。插件内置的 Skill 会调用随包程序，读取配置、预览或应用主题。
 
-要在普通 `codex` 会话中使用 HUD，在 `/hooks` 里审查并信任 HJS Codex HUD 的 `SessionStart` 和 `SessionEnd`，再开始或恢复会话。cmux 会打开独立 HUD 窗格。普通终端可让 Codex 给出 HUD 的 `watch` 命令，然后在同一目录的另一个 shell 运行。用相同目录同时打开多个会话时，按提示加上对应 PID。
+在 `/hooks` 里审查并信任 HJS Codex HUD 的 `SessionStart` 和 `SessionEnd`，再开始或恢复会话。新会话会在首次交互时建立 HUD 连接。cmux 会打开独立 HUD 窗格。普通终端可让 Codex 给出 HUD 的 `watch` 命令，然后在同一目录的另一个 shell 运行。用相同目录同时打开多个会话时，按提示加上对应 PID。
 
-使用插件自动显示时直接运行 `codex`。使用下方的终端启动命令时，启动器会负责显示 HUD。
+自动显示需要使用 `codex --no-daemon`。这个模式让会话钩子和当前终端关联起来。使用下方的终端启动命令时，启动器会负责显示 HUD。
 
 [Codex 插件](https://developers.openai.com/plugins/build/plugins) · [会话钩子](https://learn.chatgpt.com/docs/hooks)
 
