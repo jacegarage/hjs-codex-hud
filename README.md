@@ -112,6 +112,6 @@ npm install -g ./hjs-codex-hud-0.1.0.tgz
 
 运行 `hjs-codex-hud preview --plain` 检查安装。
 
-推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线在 macOS 上测试并试装，再上传安装包和 SHA-256 校验文件。
+推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线在 macOS 上测试并试装，再上传安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 
 [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
