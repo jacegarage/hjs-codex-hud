@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+export const BAR_STYLES = Object.freeze({
+    a: '█░', b: '▰▱', c: '━─', d: '●○', e: '■□',
+});
+
 export const E4B = Object.freeze({
     model: '#FF9A50',
     project: '#80E0FF',
@@ -13,6 +17,7 @@ export const E4B = Object.freeze({
     usageWarning: '#E080FF',
     critical: '#FF6070',
     label: '#D0E0F0',
+    barStyle: 'b',
     gradient: Object.freeze({
         angle: 123, middle: 0.55, stops: Object.freeze(['#180F25', '#0C2331', '#1A1430']),
     }),
@@ -36,6 +41,13 @@ export function loadTheme(env = process.env) {
     for (const name of Object.keys(custom)) {
         if (!Object.hasOwn(E4B, name)) throw new Error(`未知 HUD 色彩字段：${name}`);
         if (name === 'gradient') continue;
+        if (name === 'barStyle') {
+            if (typeof custom.barStyle !== 'string' || !Object.hasOwn(BAR_STYLES, custom.barStyle)) {
+                throw new Error('进度条 barStyle 必须是 a、b、c、d 或 e。');
+            }
+            result.barStyle = custom.barStyle;
+            continue;
+        }
         if (!hex(custom[name])) throw new Error(`HUD 色彩 ${name} 必须使用 #RRGGBB`);
         result[name] = custom[name];
     }

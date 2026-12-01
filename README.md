@@ -1,72 +1,117 @@
 # HJS Codex HUD
 
-给 macOS 上的 Codex CLI 加一个实时状态窗。可以看模型、项目与 Git、会话标题、审批和沙箱状态、上下文、额度、缓存、内存、工具活动与 Token。
+**在终端里看清 Codex 正在做什么，还剩多少上下文和额度。**
 
-默认 E4b 主题在支持的终端里显示三色渐变和分段进度条。文字模式同样显示实时数值。
+这是一个适用于 macOS 的独立实时状态窗。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。安装只需要这一个 HUD 包。它自带会话日志解析、布局、主题和绘制代码。
+
+[安装](#安装) · [使用](#使用) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
+
+![HJS Codex HUD 在 cmux 中显示 E4b 三色渐变、分段进度条和会话统计](docs/e4b.png)
+
+*E4b 实机预览。图中的会话、项目和数值均为示例数据。*
+
+## 主题预览
+
+| B2b · 橙柚薄荷 · 浅色 | D3b · Nord 橙 · 深色 |
+| --- | --- |
+| ![米白背景、青绿上下文和橙色额度](docs/b2b.png) | ![石墨背景、淡蓝上下文和柔橙额度](docs/d3b.png) |
+
+[打开交互预览](https://jacegarage.github.io/hjs-codex-hud/) · [单文件 HTML](https://raw.githubusercontent.com/jacegarage/hjs-codex-hud/hubery/main/docs/index.html)
+
+预览页展示完整 HUD。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
+
+## 能看到什么
+
+- **当前会话**：模型和推理强度、项目、Git 分支与改动数量、标题、审批、沙箱及套餐。
+- **用量**：上下文、5 小时和周额度、刷新时间、缓存命中、内存、输入和输出 Token。
+- **活动**：工具调用、待办、指令文件与配置计数、开始时间和上次回复。只在会话提供相应数据时显示。
+
+标题可以随窗格宽度折行。文字模式保留状态、百分比和字符进度条。
 
 ## 安装
 
-需要 macOS、Node.js 22 或更新版本，以及已安装的 Codex CLI。Git 用于项目状态。cmux 可选，用来自动创建并收起 HUD 窗格。这个包没有 npm 运行时依赖。
+需要 **macOS、Node.js 22 或更新版本，以及 Codex CLI**。Git 用于读取项目状态。cmux 可选，用于自动打开和收起 HUD 窗格。
 
 ```sh
-npm install -g 'git+https://github.com/jacegarage/hjs-codex-hud.git#hubery/main'
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.0-hubery/hjs-codex-hud-0.1.0.tgz
 hjs-codex-hud doctor
 hjs-codex-hud preview
 ```
 
-支持 Ghostty 图形模式的终端可运行 `hjs-codex-hud preview --visual`，用合成数据预览渐变和斜块。按 Ctrl+C 返回。
+在 Ghostty 图形模式下运行 `hjs-codex-hud preview --visual`，可以用示例数据体验渐变和斜块。按 Ctrl+C 返回。
 
 ## 使用
 
-**cmux 自动分屏**。在终端窗格运行：
+### cmux 自动分屏
+
+在 cmux 的终端窗格运行：
 
 ```sh
 hjs-codex-hud
 ```
 
-上方是 Codex，下方是 HUD。Codex 退出后会收起本次创建的 HUD 窗格。可以传入 Codex 参数，例如 `hjs-codex-hud -- resume --last`。
+上方是 Codex，下方是 HUD。Codex 退出后会收起这次创建的 HUD 窗格。Codex 参数可以照常传入，例如 `hjs-codex-hud -- resume --last`。
 
-**其他 macOS 终端**。用同一个命令启动 Codex。另开独立窗格、标签页或窗口，进入同一目录后运行：
+### 其他终端手动连接
+
+先运行 `hjs-codex-hud` 启动 Codex。再打开一个独立终端窗格、标签页或窗口，进入相同目录，运行：
 
 ```sh
 hjs-codex-hud watch
 ```
 
-同一目录有多个会话时，提示会列出可选进程号。用 `hjs-codex-hud watch <PID>` 指定。只打开同一个终端进程的分屏视图时，请改用独立窗口或标签页。
+同一目录有多个会话时，提示会给出可选进程号。用 `hjs-codex-hud watch <PID>` 指定。macOS 自带 Terminal 建议开新标签页或新窗口来获得独立 shell。
 
-| 终端 | 启动方式 | 画面 |
+| 终端 | HUD 启动方式 | 显示方式 |
 |---|---|---|
-| cmux | 自动分屏 | Ghostty 图形模式 |
-| 独立 Ghostty | 手动打开第二个终端会话 | Ghostty 图形模式 |
-| macOS Terminal、iTerm2、Warp 等 | 手动打开第二个终端会话 | 文字和字符进度条 |
+| cmux | 自动分屏 | E4b 渐变与绘制进度条 |
+| 独立 Ghostty | 手动打开第二个终端会话 | E4b 渐变与绘制进度条 |
+| macOS Terminal、iTerm2、Warp 等 | 手动打开第二个终端会话 | 文字与字符进度条 |
 
-图形模式可以通过 `HJS_CODEX_HUD_GRAPHICS=0` 关闭。`NO_COLOR=1` 同时关闭颜色和图像。
+已验证 cmux 实机和无 cmux 的独立终端会话。各终端的图形支持随版本而异，首版在 Ghostty 图形模式开启渐变。
 
-## 主题及数据
+## 主题
 
-自定义颜色放在 `~/.config/hjs-codex-hud/theme.json`。也可以用 `HJS_CODEX_HUD_THEME` 指定文件。未填写的色值沿用 [E4b](src/theme.mjs)。
+自定义颜色放在 `~/.config/hjs-codex-hud/theme.json`，也可以用 `HJS_CODEX_HUD_THEME` 指定文件。省略的字段沿用 [E4b 默认配置](src/theme.mjs)。从预览页导出的配置可直接使用。
 
 ```json
 {
   "model": "#FF9A50",
   "context": "#40E0E8",
+  "barStyle": "b",
   "gradient": null
 }
 ```
 
-HUD 按进程绑定由它启动的会话，在本机只读解析 Codex 日志。额度、会话标题和其他动态项目随 Codex 提供的数据出现。配置计数通过本地 Codex 进程读取。状态数据留在本机。
+`HJS_CODEX_HUD_GRAPHICS=0` 切换为字符进度条。`NO_COLOR=1` 切换为纯文字。
 
-想检查一条日志时，可执行 `hjs-codex-hud render <日志路径> --plain`。安装包无法找到 Codex 时，可用 `HJS_CODEX_HUD_CODEX_BIN` 指定其可执行文件。
+## 数据与排查
 
-卸载用 `npm uninstall -g hjs-codex-hud`。主题文件可保留供以后使用。
+HUD 按进程绑定由它启动的会话，通过本机文件读取 Codex 状态。配置计数由本地 Codex 进程提供。HUD 数据留在本机。
+
+- 安装检查：`hjs-codex-hud doctor`
+- 查看单条会话：`hjs-codex-hud render <日志路径> --plain`
+- 自定义 Codex 路径：设置 `HJS_CODEX_HUD_CODEX_BIN`
+- 卸载：`npm uninstall -g hjs-codex-hud`
 
 ## 致谢
 
-感谢 [Codex HUD](https://github.com/anhannin/codex-hud) 对 Codex 会话状态与额度显示的探索，也感谢 [Claude HUD](https://github.com/jarrodwatts/claude-hud) 带来的状态布局和工具活动展示思路。本项目使用自己的日志解析、终端渲染和启动代码，安装包自带这些能力。
+感谢 **[Codex HUD](https://github.com/anhannin/codex-hud)** 对 Codex 会话日志和额度展示的探索，也感谢 **[Claude HUD](https://github.com/jarrodwatts/claude-hud)** 带来的状态栏布局、进度条和工具活动展示思路。
 
-## 开发
+## 从源码构建
+
+项目使用 Node.js 原生模块。构建会运行测试并打包，无须编译或下载安装依赖。
 
 ```sh
+git clone https://github.com/jacegarage/hjs-codex-hud.git
+cd hjs-codex-hud
 npm test
-node bin/hjs-codex-hud.mjs preview --plain --columns 120
+npm pack
+npm install -g ./hjs-codex-hud-0.1.0.tgz
 ```
+
+运行 `hjs-codex-hud preview --plain` 检查安装。
+
+推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线在 macOS 上测试并试装，再上传安装包和 SHA-256 校验文件。
+
+[更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)

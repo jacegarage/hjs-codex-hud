@@ -4,10 +4,15 @@
   "description": "A standalone terminal HUD for Codex CLI on macOS",
   "type": "module",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jacegarage/hjs-codex-hud.git"
+  },
   "bin": {
     "hjs-codex-hud": "./bin/hjs-codex-hud.mjs"
   },
-  "files": ["bin", "src", "LICENSE", "README.md", "CHANGELOG.md"],
+  "files": ["bin", "src", "docs/index.html", "LICENSE", "README.md", "CHANGELOG.md"],
   "scripts": {
     "test": "node --test"
   },

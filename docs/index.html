@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>主题预览 · HJS Codex HUD</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;background:#101517;color:#eaf0ef;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0}main{max-width:1050px;margin:auto;padding:34px 24px 54px}
+a{color:#a0dccb;text-underline-offset:.18em}h1{font-size:clamp(1.7rem,4vw,2.6rem);line-height:1.1;margin:16px 0 10px}h2{font-size:1.25rem;margin:34px 0 12px}
+p{margin:0 0 18px}.intro,.description,.hint{color:#bdcbca}.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:22px 0 15px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:#bdcbca}select,button{font:inherit;border:1px solid #4d5d62;background:#202b30;color:#eaf0ef;border-radius:7px;padding:6px 9px}
+select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #a0dccb;outline-offset:3px}button{cursor:pointer}
+.card{background:#162023;border:1px solid #344448;border-radius:13px;padding:15px;min-width:0}
+.featured{padding:16px}.terminal{color:var(--label);background:var(--background);font:14px/1.72 ui-monospace,SFMono-Regular,Menlo,monospace;padding:14px 16px;border:1px solid color-mix(in srgb,var(--label) 30%,transparent);border-radius:9px;overflow-wrap:anywhere}
+.row{display:block}.model{color:var(--model);font-weight:700}.project{color:var(--project)}.git{color:var(--git)}.branch{color:var(--gitBranch)}.context{color:var(--context)}.usage{color:var(--usage)}.warning{color:var(--warning)}.usage-warning{color:var(--usageWarning)}.critical{color:var(--critical)}.meter{white-space:nowrap}
+.swatches{display:flex;align-items:center;gap:6px;margin:12px 0 10px}.swatch{height:14px;width:20px;border:1px solid #ffffff30;border-radius:4px}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;font-size:.88rem}.actions button:first-child{background:#9fdfc7;color:#12221c;border-color:transparent;font-weight:650}
+h3{font-size:.98rem;margin:0 0 10px}.theme-id{color:#a0dccb;font:600 .83rem ui-monospace,monospace;margin-left:.4em}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid .terminal{font-size:.72rem;padding:9px 10px}.grid button{margin-top:10px;font-size:.79rem}.group{grid-column:1/-1;color:#bdcbca;margin:9px 0 0}
+#status{display:inline-block;color:#a0dccb;min-height:1.4em;margin-bottom:0}.hint{font-size:.84rem;margin:14px 0 0}
+@media(max-width:640px){main{padding:24px 13px 36px}.grid{grid-template-columns:1fr}.terminal{font-size:.76rem;padding:9px 11px}.featured{padding:10px}.controls{gap:9px}}
+</style>
+</head>
+<body><main>
+  <a href="https://github.com/jacegarage/hjs-codex-hud">HJS Codex HUD</a>
+  <h1>主题预览</h1>
+  <p class="intro">比较 20 套配色和 5 种进度条。选好后可保存配置，下一次启动 HUD 时使用。</p>
+  <div class="controls">
+    <label>主题<select id="theme"></select></label>
+    <label>底色<select id="mode"><option value="dark">深色</option><option value="light">浅色</option></select></label>
+    <label>进度条<select id="bar"><option value="b">斜块</option><option value="a">方块</option><option value="c">线条</option><option value="d">圆点</option><option value="e">方点</option></select></label>
+    <label>状态<select id="state"><option value="normal">正常</option><option value="high">高负载</option><option value="tools">工具活动</option></select></label>
+  </div>
+  <section class="card featured" id="preview" aria-labelledby="current-name">
+    <h3 id="current-name"></h3>
+    <div class="terminal" id="current"></div>
+    <div class="swatches" id="swatches" aria-label="主题色"></div>
+    <div class="actions"><button id="save" type="button">下载 theme.json</button><button id="copy" type="button">复制配置</button><span id="status" aria-live="polite"></span></div>
+    <p class="hint">保存到 <code>~/.config/hjs-codex-hud/theme.json</code> 后重新启动 HUD。本页使用示例数据。终端文字模式沿用自己的背景，E 类主题的预览底色固定。</p>
+  </section>
+  <h2>全部配色</h2>
+  <section class="grid" id="catalog" aria-label="配色目录"></section>
+</main>
+<script id="palette-data" type="application/json">{"colorKeys":["model","project","git","gitBranch","context","usage","warning","usageWarning","critical","label"],"bars":{"a":["█","░"],"b":["▰","▱"],"c":["━","─"],"d":["●","○"],"e":["■","□"]},"themes":{"A1":{"name":"经典橙","group":"A","groupName":"标准色系","dark":{"model":"#FF9A58","project":"#E8B86C","git":"#A8B0BA","gitBranch":"#FFB070","context":"#E0A05C","usage":"#FF8D4A","warning":"#E8C45C","usageWarning":"#FFA366","critical":"#FF6F70","label":"#C8C0B6"},"light":{"model":"#B45113","project":"#91651A","git":"#5E6670","gitBranch":"#A45C1C","context":"#7A5A28","usage":"#B2531B","warning":"#8C6910","usageWarning":"#AA5420","critical":"#C42C32","label":"#6A645C"}},"A2":{"name":"橙蓝互补","group":"A","groupName":"标准色系","dark":{"model":"#FF9A58","project":"#E8B86C","git":"#9AA8BA","gitBranch":"#FFB070","context":"#6DB7E8","usage":"#FF8D4A","warning":"#E8C45C","usageWarning":"#FFA366","critical":"#FF6F70","label":"#B8C0C8"},"light":{"model":"#B45113","project":"#91651A","git":"#4A5A70","gitBranch":"#A45C1C","context":"#1B6A9A","usage":"#B2531B","warning":"#8C6910","usageWarning":"#AA5420","critical":"#C42C32","label":"#5A6270"}},"A3":{"name":"橙青科技","group":"A","groupName":"标准色系","dark":{"model":"#FF8F4A","project":"#E0B060","git":"#8AA8B0","gitBranch":"#FFA868","context":"#4ED6D2","usage":"#FF8A48","warning":"#E8C45C","usageWarning":"#FFA366","critical":"#FF6F70","label":"#B4C8C8"},"light":{"model":"#B45113","project":"#8A5A16","git":"#3E5A60","gitBranch":"#A45C1C","context":"#0E7A7E","usage":"#B2531B","warning":"#8C6910","usageWarning":"#AA5420","critical":"#C42C32","label":"#4A5C60"}},"A4":{"name":"单色橙阶","group":"A","groupName":"标准色系","dark":{"model":"#FF8A40","project":"#E8A85A","git":"#C8A890","gitBranch":"#FFB060","context":"#F0A050","usage":"#FF7A38","warning":"#E8C45C","usageWarning":"#FF9A50","critical":"#FF6A60","label":"#D0C0B0"},"light":{"model":"#B44C10","project":"#8A4A14","git":"#7A5A40","gitBranch":"#A45214","context":"#8A4A18","usage":"#B44C10","warning":"#8C6910","usageWarning":"#AA4A14","critical":"#B42820","label":"#6A5848"}},"B1":{"name":"蜜桃橙","group":"B","groupName":"马卡龙","dark":{"model":"#FFA090","project":"#FFB0A8","git":"#C8B8B8","gitBranch":"#FFB4A0","context":"#7ED0C0","usage":"#FFA080","warning":"#E8C878","usageWarning":"#FFA0B0","critical":"#FF7A88","label":"#D8C8C8"},"light":{"model":"#A44A3A","project":"#9A4A50","git":"#7A6A70","gitBranch":"#A45040","context":"#2A6A5E","usage":"#A44A3A","warning":"#8C6910","usageWarning":"#A45060","critical":"#C44050","label":"#7A6A68"}},"B2":{"name":"橙柚薄荷","group":"B","groupName":"马卡龙","dark":{"model":"#FFB070","project":"#E8C090","git":"#A8C0B8","gitBranch":"#FFC080","context":"#6EE0C8","usage":"#FFA060","warning":"#E8D080","usageWarning":"#FFB080","critical":"#FF7A7A","label":"#C8D8D0"},"light":{"model":"#A44A20","project":"#8A5020","git":"#5A7068","gitBranch":"#A45028","context":"#1A6A5C","usage":"#A44A20","warning":"#8C6910","usageWarning":"#A45028","critical":"#C44040","label":"#5A6864"}},"B3":{"name":"橘子汽水","group":"B","groupName":"马卡龙","dark":{"model":"#FFB048","project":"#FFD070","git":"#A8C0D0","gitBranch":"#FFC060","context":"#6ED0F0","usage":"#FF9A40","warning":"#FFE080","usageWarning":"#FFB060","critical":"#FF6A6A","label":"#C8D8E0"},"light":{"model":"#B44D11","project":"#995F16","git":"#5A7080","gitBranch":"#AA5517","context":"#1D74A1","usage":"#BA4A12","warning":"#906514","usageWarning":"#AF5118","critical":"#CA3636","label":"#5A6870"}},"B4":{"name":"晚霞粉橙","group":"B","groupName":"马卡龙","dark":{"model":"#FF9080","project":"#FFA0C0","git":"#C8B0C0","gitBranch":"#FFA090","context":"#C890F0","usage":"#FF8A78","warning":"#E8C070","usageWarning":"#FF90B0","critical":"#FF5A7A","label":"#D8C8D4"},"light":{"model":"#A44030","project":"#8A4060","git":"#706070","gitBranch":"#A44838","context":"#5A3080","usage":"#A44030","warning":"#8C6910","usageWarning":"#A44060","critical":"#C03050","label":"#6A5868"}},"C1":{"name":"陶土橙","group":"C","groupName":"莫兰迪","dark":{"model":"#D49070","project":"#C8A080","git":"#B0A8A0","gitBranch":"#D49878","context":"#C8B0A0","usage":"#D08868","warning":"#C8B070","usageWarning":"#D09070","critical":"#D07070","label":"#C0B8B0"},"light":{"model":"#8A4A30","project":"#7A5038","git":"#6A6058","gitBranch":"#8A4A30","context":"#6A5848","usage":"#8A4A30","warning":"#7A5A28","usageWarning":"#8A4A30","critical":"#8A3838","label":"#5A544C"}},"C2":{"name":"雾霾蓝橙","group":"C","groupName":"莫兰迪","dark":{"model":"#D0A080","project":"#C8B090","git":"#A0B0B8","gitBranch":"#D0A888","context":"#88B0C8","usage":"#D09878","warning":"#C8B878","usageWarning":"#D0A080","critical":"#D08080","label":"#B0B8C0"},"light":{"model":"#8A4A30","project":"#7A5038","git":"#5A6870","gitBranch":"#8A4A30","context":"#3A6880","usage":"#8A4A30","warning":"#7A5A28","usageWarning":"#8A4A30","critical":"#8A4040","label":"#586068"}},"C3":{"name":"燕麦橙","group":"C","groupName":"莫兰迪","dark":{"model":"#D8B080","project":"#D0C0A0","git":"#B8B0A8","gitBranch":"#E0B888","context":"#D0C0A0","usage":"#D0A070","warning":"#D0C080","usageWarning":"#D8B080","critical":"#D08888","label":"#C8C0B8"},"light":{"model":"#966234","project":"#826A3C","git":"#6A6458","gitBranch":"#8E6438","context":"#7A6848","usage":"#9B6136","warning":"#7E6B32","usageWarning":"#96623C","critical":"#8A4040","label":"#5C584E"}},"C4":{"name":"灰绿橙","group":"C","groupName":"莫兰迪","dark":{"model":"#D0A080","project":"#C8B090","git":"#A8B8A8","gitBranch":"#D0A888","context":"#88B898","usage":"#D09870","warning":"#C8B870","usageWarning":"#D0A080","critical":"#D08080","label":"#B0B8B0"},"light":{"model":"#8A4A30","project":"#7A5038","git":"#586058","gitBranch":"#8A4A30","context":"#3A6848","usage":"#8A4A30","warning":"#7A5A28","usageWarning":"#8A4A30","critical":"#8A3C3C","label":"#545C54"}},"D1":{"name":"One Dark 橙","group":"D","groupName":"经典编辑器","dark":{"model":"#D19A66","project":"#E5C07B","git":"#ABB2BF","gitBranch":"#D19A66","context":"#56B6C2","usage":"#E08A40","warning":"#E5C07B","usageWarning":"#C678DD","critical":"#E06C75","label":"#ABB2BF"},"light":{"model":"#8A5018","project":"#6A5410","git":"#4A5460","gitBranch":"#8A5018","context":"#1A6A78","usage":"#8A4018","warning":"#6A5410","usageWarning":"#8A4060","critical":"#B04048","label":"#4A5460"}},"D2":{"name":"Dracula 橙","group":"D","groupName":"经典编辑器","dark":{"model":"#FFB86C","project":"#F1FA8C","git":"#6272A4","gitBranch":"#FFB86C","context":"#8BE9FD","usage":"#FFB86C","warning":"#F1FA8C","usageWarning":"#FF79C6","critical":"#FF5555","label":"#A8A8C0"},"light":{"model":"#8A5418","project":"#6A6010","git":"#505068","gitBranch":"#8A5418","context":"#1A7A88","usage":"#8A5018","warning":"#6A6010","usageWarning":"#8A4060","critical":"#B03840","label":"#505060"}},"D3":{"name":"Nord 橙","group":"D","groupName":"经典编辑器","dark":{"model":"#D08770","project":"#EBCB8B","git":"#81A1C1","gitBranch":"#D08770","context":"#88C0D0","usage":"#D08770","warning":"#EBCB8B","usageWarning":"#B48EAD","critical":"#BF616A","label":"#D8DEE9"},"light":{"model":"#8A4A28","project":"#6A5418","git":"#4A5468","gitBranch":"#8A4A28","context":"#2A6080","usage":"#8A4A28","warning":"#6A5418","usageWarning":"#8A4038","critical":"#A04048","label":"#4A5468"}},"D4":{"name":"Catppuccin 橙","group":"D","groupName":"经典编辑器","dark":{"model":"#FAB387","project":"#F9E2AF","git":"#A6ADC8","gitBranch":"#FAB387","context":"#94E2D5","usage":"#FAB387","warning":"#F9E2AF","usageWarning":"#CBA6F7","critical":"#F38BA8","label":"#A6ADC8"},"light":{"model":"#A44A10","project":"#8A5814","git":"#5C5A70","gitBranch":"#A44A10","context":"#147878","usage":"#A44A10","warning":"#8A5814","usageWarning":"#8839AF","critical":"#C02038","label":"#5C5A70"}},"E1":{"name":"炫彩黑底","group":"E","groupName":"炫彩","fixedBg":"#111319","dark":{"model":"#FF8A40","project":"#FFD060","git":"#8AA0C0","gitBranch":"#FFB050","context":"#40E0C0","usage":"#FF7A30","warning":"#FFE060","usageWarning":"#FF80C0","critical":"#FF4A60","label":"#C0C8D8"},"light":{"model":"#FF8A40","project":"#FFD060","git":"#8AA0C0","gitBranch":"#FFB050","context":"#40E0C0","usage":"#FF7A30","warning":"#FFE060","usageWarning":"#FF80C0","critical":"#FF4A60","label":"#C0C8D8"}},"E2":{"name":"炫彩白底","group":"E","groupName":"炫彩","fixedBg":"#faf8f3","dark":{"model":"#D04000","project":"#B06000","git":"#405070","gitBranch":"#D05010","context":"#007070","usage":"#D03800","warning":"#A07000","usageWarning":"#C02080","critical":"#C00030","label":"#405060"},"light":{"model":"#D04000","project":"#B06000","git":"#405070","gitBranch":"#D05010","context":"#007070","usage":"#D03800","warning":"#A07000","usageWarning":"#C02080","critical":"#C00030","label":"#405060"}},"E3":{"name":"紫夜橙粉","group":"E","groupName":"炫彩","fixedBg":"#221533","dark":{"model":"#FF8A60","project":"#FFB0D0","git":"#C0A0D0","gitBranch":"#FF9A80","context":"#C090FF","usage":"#FF7A50","warning":"#FFD070","usageWarning":"#FF80C8","critical":"#FF5A80","label":"#D8C8E8"},"light":{"model":"#FF8A60","project":"#FFB0D0","git":"#C0A0D0","gitBranch":"#FF9A80","context":"#C090FF","usage":"#FF7A50","warning":"#FFD070","usageWarning":"#FF80C8","critical":"#FF5A80","label":"#D8C8E8"}},"E4":{"name":"三色渐变","group":"E","groupName":"炫彩","fixedBg":"#180f25","dark":{"model":"#FF9A50","project":"#80E0FF","git":"#A0C0E0","gitBranch":"#FFB070","context":"#40E0E8","usage":"#FF8A40","warning":"#FFE080","usageWarning":"#E080FF","critical":"#FF6070","label":"#D0E0F0"},"light":{"model":"#FF9A50","project":"#80E0FF","git":"#A0C0E0","gitBranch":"#FFB070","context":"#40E0E8","usage":"#FF8A40","warning":"#FFE080","usageWarning":"#E080FF","critical":"#FF6070","label":"#D0E0F0"},"exportGradient":{"angle":123,"middle":0.55,"stops":["#180f25","#0c2331","#1a1430"]}}}}</script>
+<script>
+const palette = JSON.parse(document.querySelector('#palette-data').textContent);
+const get = id => document.getElementById(id);
+const theme = get('theme');
+const mode = get('mode');
+const bar = get('bar');
+const state = get('state');
+const groups = { A:'橙色系', B:'明快配色', C:'低饱和配色', D:'编辑器配色', E:'特色底色' };
+const param = new URLSearchParams(location.search);
+for (const [key, item] of Object.entries(palette.themes)) theme.add(new Option(key + ' · ' + item.name, key));
+theme.value = Object.hasOwn(palette.themes, param.get('theme')) ? param.get('theme') : 'E4';
+mode.value = param.get('mode') === 'light' ? 'light' : 'dark';
+bar.value = Object.hasOwn(palette.bars, param.get('bar')) ? param.get('bar') : 'b';
+
+function configFor(id) {
+    const chosen = palette.themes[id];
+    const bg = chosen.fixedBg || (mode.value === 'dark' ? '#1b1d21' : '#f7f3ea');
+    return { ...chosen[mode.value], barStyle:bar.value,
+        gradient:chosen.exportGradient || {angle:90,middle:0.5,stops:[bg,bg,bg]} };
+}
+
+function apply(target, id) {
+    const config = configFor(id);
+    for (const key of palette.colorKeys) target.style.setProperty('--'+key, config[key]);
+    const [a,b,c] = config.gradient.stops;
+    target.style.setProperty('--background','linear-gradient('+config.gradient.angle+'deg,'+a+','+b+' '+(100*config.gradient.middle)+'%,'+c+')');
+}
+
+function text(value, css) {
+    const node = document.createElement('span');
+    node.textContent = value;
+    if(css) node.className = css;
+    return node;
+}
+
+function meter(percent, max, css) {
+    const [full, empty] = palette.bars[bar.value];
+    const filled = Math.round(percent * max / 100);
+    return text(full.repeat(filled) + empty.repeat(max-filled), css + ' meter');
+}
+
+function populate(target) {
+    const high = state.value === 'high';
+    const tools = state.value === 'tools';
+    const usage = high ? 86 : 41;
+    const context = high ? 74 : 32;
+    const memory = high ? 92 : 54;
+    const ctxColor = high ? 'warning' : 'context';
+    const usageColor = high ? 'usage-warning' : 'usage';
+    const memColor = high ? 'critical' : 'usage';
+    function row(...segments) {
+        const line = document.createElement('div');
+        line.className = 'row';
+        line.append(...segments);
+        return line;
+    }
+    target.replaceChildren(
+      row(text('[gpt-5.1 medium]', 'model'), ' │ ', text('atlas', 'project'), text(' git:(', 'git'), text('main', 'branch'), text(')', 'git')),
+      row(text('为示例项目整理会话状态和进度条', 'project')),
+      row('idle · 审批 on-request · 沙箱 workspace-write · auto_review │ ⏱️ ', text('24m','branch'), ' │ ', text('ChatGPT Plus','project')),
+      row(text('上下文 ',ctxColor), meter(context,10,ctxColor), text(' '+context+'%',ctxColor), ' │ ',
+          text('周额度 ',usageColor), meter(usage,10,usageColor), text(' '+usage+'%（重置 01-10 21:50）',usageColor)),
+      row('缓存命中 ', text(high?'61.0%':'87.1%','context')),
+      row('内存 ', meter(memory,6,memColor), text(' '+memory+(high?'% (29 GB/32 GB)':'% (17 GB/32 GB)'),memColor)),
+      row(text('2','branch'), ' AGENTS.md │ ', text('4','branch'), ' MCP'),
+      row(tools?'◐ 执行命令 │ ✓ 读取文件 ×4 │ ✓ 搜索 ×1':'✓ 读取项目文档 ×4'),
+      row('开始 ', text('2026-01-07 12:01','branch'), ' │ 上次回复 ', text('18s 前','branch')),
+      row('Token ', text('38.6k','project'), ' │ 输入 ', text('31.0k','branch'), ' │ 缓存 ', text('27.0k','branch'), ' │ 输出 ', text('7.6k','branch'))
+    );
+}
+
+function update() {
+    const id = theme.value;
+    get('current-name').textContent = id+bar.value+' · '+palette.themes[id].name;
+    const current = get('current');
+    apply(current, id);
+    populate(current);
+    const config = configFor(id);
+    get('swatches').replaceChildren(...['model','project','context','usage','label'].map(key => {
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = config[key];
+        swatch.title = key+' '+config[key];
+        return swatch;
+    }));
+    const catalog = get('catalog');
+    catalog.replaceChildren();
+    let group = '';
+    for (const [key, item] of Object.entries(palette.themes)) {
+        if (key[0] !== group) {
+            group = key[0];
+            const title = document.createElement('h3');
+            title.className = 'group';
+            title.textContent = groups[group];
+            catalog.append(title);
+        }
+        const card = document.createElement('article');
+        card.className = 'card';
+        const title = document.createElement('h3');
+        title.append(item.name, text(key+bar.value,'theme-id'));
+        const terminal = document.createElement('div');
+        terminal.className = 'terminal';
+        apply(terminal, key);
+        populate(terminal);
+        const button = document.createElement('button');
+        button.textContent = '在主预览查看';
+        button.addEventListener('click', () => {
+            theme.value = key;
+            update();
+            theme.focus();
+            get('preview').scrollIntoView({block:'nearest'});
+        });
+        card.append(title, terminal, button);
+        catalog.append(card);
+    }
+}
+
+function jsonConfig() { return JSON.stringify(configFor(theme.value), null, 2)+'\n'; }
+for (const select of [theme,mode,bar,state]) select.addEventListener('change', update);
+get('save').addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([jsonConfig()], {type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'theme.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    get('status').textContent = '已准备下载';
+});
+get('copy').addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(jsonConfig());
+        get('status').textContent = '已复制';
+    } catch {
+        get('status').textContent = '当前页面无法访问剪贴板，请使用下载。';
+    }
+});
+update();
+</script>
+</body>
+</html>

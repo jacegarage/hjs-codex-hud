@@ -1,0 +1,59 @@
+name: 发布安装包
+
+on:
+  push:
+    tags:
+      - 'v*-hubery'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: 校验版本、测试并打包
+        id: package
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          expected_tag="v${version}-hubery"
+          if [[ "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
+            printf '版本标签应为 %s，实际为 %s\n' "$expected_tag" "$GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          export npm_config_cache="$RUNNER_TEMP/hud-npm-cache"
+          npm test
+          mkdir "$RUNNER_TEMP/hud-release"
+          npm pack --pack-destination "$RUNNER_TEMP/hud-release"
+          asset="hjs-codex-hud-${version}.tgz"
+          cd "$RUNNER_TEMP/hud-release"
+          shasum -a 256 "$asset" > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+          npm install --global --prefix "$RUNNER_TEMP/hud-install" --offline "./$asset"
+          "$RUNNER_TEMP/hud-install/bin/hjs-codex-hud" preview --plain --columns 120
+          printf 'asset=%s\nversion=%s\n' "$asset" "$version" >> "$GITHUB_OUTPUT"
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ steps.package.outputs.asset }}
+          VERSION: ${{ steps.package.outputs.version }}
+        shell: bash
+        run: |
+          sed -n "/^## ${VERSION}\$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/hud-release-notes.md"
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/hud-release/$ASSET" \
+            "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
+            --title "HJS Codex HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"

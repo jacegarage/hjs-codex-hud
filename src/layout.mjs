@@ -1,4 +1,5 @@
 import { safeText, terminalCells, textWidth } from './terminal.mjs';
+import { BAR_STYLES } from './theme.mjs';
 
 function run(text, color, bold = false) {
     text = safeText(text);
@@ -108,9 +109,10 @@ const PLAN_NAMES = {
     edu: 'Edu', edu_plus: 'Edu Plus', edu_pro: 'Edu Pro',
 };
 
-function meter(value, width, color) {
+function meter(value, width, color, style) {
     const filled = Math.round(Math.max(0, Math.min(100, value)) * width / 100);
-    return { ...run('▰'.repeat(filled) + '▱'.repeat(width - filled), color), meter: true };
+    const [full, empty] = BAR_STYLES[style];
+    return { ...run(full.repeat(filled) + empty.repeat(width - filled), color), meter: style === 'b' };
 }
 
 function statusPart(value, label, theme) {
@@ -173,7 +175,7 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
     const usageColor = value => value >= 90 ? theme.critical : value >= 75 ? theme.usageWarning : theme.usage;
     function progress(label, percent, color, width, suffix = '') {
         if (!Number.isFinite(percent)) return [];
-        return [run(label + ' ', color), meter(percent, width, color), run(' ' + Math.round(percent) + '%' + suffix, color)];
+        return [run(label + ' ', color), meter(percent, width, color, theme.barStyle), run(' ' + Math.round(percent) + '%' + suffix, color)];
     }
 
     const contextColor = session.context >= 85 ? theme.critical : session.context >= 70 ? theme.warning : theme.context;
@@ -189,7 +191,7 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
 
     if (memory && Number.isFinite(memory.percent)) {
         const [percent, color] = [memory.percent, usageColor(memory.percent)];
-        add([run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color),
+        add([run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color, theme.barStyle),
             run(' ' + percent + '% (' + formatBytes(memory.used) + '/' + formatBytes(memory.total) + ')', color)]);
     }
 
