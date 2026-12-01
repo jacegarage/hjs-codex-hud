@@ -1,0 +1,19 @@
+{
+  "name": "hjs-codex-hud",
+  "version": "0.2.0",
+  "description": "Live terminal HUD and theme configuration for Codex on macOS",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "onboardingSkill": "./skills/hjs-hud-configure-zh-cn/SKILL.md",
+  "interface": {
+    "displayName": "HJS Codex HUD",
+    "developerName": "Jace Garage",
+    "shortDescription": "Live context, usage, and session activity",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "检查一下我的 HUD",
+      "把 HUD 换成浅色的橙柚薄荷",
+      "列出 HUD 主题"
+    ]
+  }
+}

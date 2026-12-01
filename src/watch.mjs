@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { buildRows } from './layout.mjs';
 import { RolloutReader } from './rollout.mjs';
-import { environmentForProject, findSessionFile, gitForProject, memoryForHost, titleForSession } from './system.mjs';
+import { environmentForProject, findSessionFile, gitForProject, memoryForHost, titleForSession, verifySessionFile } from './system.mjs';
 import { clearGraphics, paint, supportsGraphics } from './terminal.mjs';
 import { loadTheme } from './theme.mjs';
-import { running } from './session-store.mjs';
+import { endControl, running } from './session-store.mjs';
 
 const HOME_CLEAR = '\x1b[H\x1b[2J';
 const RENDER_DELAY = 1800;
@@ -61,7 +63,7 @@ export async function watch(control, { useAlternateScreen = false } = {}) {
     if (control.noColor !== undefined) env.NO_COLOR = control.noColor;
     if (control.xdgConfigHome) env.XDG_CONFIG_HOME = control.xdgConfigHome;
     if (control.theme) env.HJS_CODEX_HUD_THEME = control.theme;
-    const theme = loadTheme(env);
+    let theme = loadTheme(env);
     const graphics = supportsGraphics(env);
     const ansi = env.NO_COLOR === undefined;
     const probes = new HostData();
@@ -73,9 +75,17 @@ export async function watch(control, { useAlternateScreen = false } = {}) {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, interrupt);
     process.stdout.write((useAlternateScreen ? '\x1b[?1049h' : '') + '\x1b[?25l');
     try {
-        while (!stop && running(control.owner) && running(control.pid)) {
+        while (!stop && running(control.owner) && running(control.pid) && (!control.file || existsSync(control.file))) {
             let frame = HOME_CLEAR + '等待 Codex 会话…';
-            const detected = await findSessionFile(control.pid, control.home);
+            try {
+                theme = loadTheme(env);
+            } catch {
+                // Keep the last usable theme while a configuration file is being edited.
+            }
+            const detected = control.sessionId
+                ? sessionFile ?? verifySessionFile(control.transcript, control.home, control.sessionId)
+                    ?? await findSessionFile(control.pid, control.home, control.sessionId)
+                : await findSessionFile(control.pid, control.home);
             if (detected && sessionFile !== detected) {
                 sessionFile = detected;
                 reader = new RolloutReader(sessionFile);
@@ -97,6 +107,9 @@ export async function watch(control, { useAlternateScreen = false } = {}) {
             await pause(RENDER_DELAY);
         }
     } finally {
+        if (control.sessionId && control.file && !running(control.owner)) {
+            await endControl(dirname(control.file)).catch(() => {});
+        }
         for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(signal, interrupt);
         process.stdout.write((graphics ? clearGraphics() : '') + '\x1b[?25h' + (useAlternateScreen ? '\x1b[?1049l' : '\n'));
     }

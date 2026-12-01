@@ -7,10 +7,10 @@ import { inflateSync } from 'node:zlib';
 import { demoSession } from '../src/demo.mjs';
 import { buildRows } from '../src/layout.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
-import { rootRolloutFromOpenFiles, titleForSession } from '../src/system.mjs';
+import { rootRolloutFromOpenFiles, titleForSession, verifySessionFile } from '../src/system.mjs';
 import { chooseSession, newControlDirectory } from '../src/session-store.mjs';
 import { paint, textWidth } from '../src/terminal.mjs';
-import { E4B, loadTheme } from '../src/theme.mjs';
+import { E4B, loadTheme, saveTheme, themeCatalog, themePreset } from '../src/theme.mjs';
 
 const at = '2026-01-07T12:01:00Z';
 const entry = (type, payload) => JSON.stringify({ type, timestamp: at, payload }) + '\n';
@@ -113,7 +113,7 @@ test('session binding ignores read-only, subagent and outside-home rollout files
     const subagent = join(sessions, 'rollout-subagent.jsonl');
     const outside = join(directory, 'rollout-outside.jsonl');
     const link = join(sessions, 'rollout-link.jsonl');
-    await writeFile(root, entry('session_meta', { id: 'home' }));
+    await writeFile(root, entry('session_meta', { id: 'home' }) + event('task_started', {}));
     await writeFile(subagent, entry('session_meta', { id: 'sub', source: { subagent: {} } }));
     await writeFile(outside, entry('session_meta', { id: 'outside' }));
     await symlink(outside, link);
@@ -121,6 +121,11 @@ test('session binding ignores read-only, subagent and outside-home rollout files
     const input = 'p123\0' + fields('r', root) + fields('w', subagent) + fields('u', link);
     assert.equal(rootRolloutFromOpenFiles(input, directory), undefined);
     assert.equal(rootRolloutFromOpenFiles(input + fields('w', root), directory), root);
+    assert.equal(rootRolloutFromOpenFiles(input + fields('w', root), directory, 'different'), undefined);
+    assert.equal(verifySessionFile(root, directory, 'home'), root);
+    assert.equal(verifySessionFile(root, directory, 'sub'), undefined);
+    assert.equal(verifySessionFile(subagent, directory, 'sub'), undefined);
+    assert.equal(verifySessionFile(link, directory, 'outside'), undefined);
     await writeFile(join(directory, 'session_index.jsonl'), '{"id":"home","thread_name":"标题"}\n{"malformed"\n');
     assert.equal(await titleForSession(directory, 'home'), '标题');
 });
@@ -143,6 +148,20 @@ test('manual terminal mode locates a live same-directory managed session', async
     t.after(() => rm(directory, { recursive: true, force: true }));
     const state = { pid: process.pid, owner: process.pid, home: cwd, cwd };
     await writeFile(join(directory, 'session.json'), JSON.stringify(state), { mode: 0o600 });
-    assert.deepEqual(await chooseSession(undefined, cwd), state);
-    assert.deepEqual(await chooseSession(process.pid, cwd), state);
+    const control = { ...state, file: join(directory, 'session.json') };
+    assert.deepEqual(await chooseSession(undefined, cwd), control);
+    assert.deepEqual(await chooseSession(process.pid, cwd), control);
+});
+
+test('theme commands share the gallery and reject changes before replacing the live theme', async t => {
+    const directory = await temp(t);
+    const path = join(directory, 'theme.json');
+    const env = { HJS_CODEX_HUD_THEME: path };
+    for (const id of Object.keys(themeCatalog())) {
+        for (const mode of ['light', 'dark']) assert.equal(themePreset(id + 'e', mode).barStyle, 'e');
+    }
+    assert.equal(await saveTheme(themePreset('B2b', 'light'), env), path);
+    assert.equal(loadTheme(env).gradient.stops[0], '#f7f3ea');
+    await assert.rejects(saveTheme({ barStyle: 'invalid' }, env));
+    assert.equal(loadTheme(env).barStyle, 'b');
 });

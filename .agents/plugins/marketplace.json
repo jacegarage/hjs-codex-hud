@@ -1,0 +1,10 @@
+{
+  "name": "jacegarage",
+  "interface": {"displayName": "Jace Garage"},
+  "plugins": [{
+    "name": "hjs-codex-hud",
+    "source": {"source": "local", "path": "./"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Productivity"
+  }]
+}

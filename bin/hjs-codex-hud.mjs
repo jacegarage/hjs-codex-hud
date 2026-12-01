@@ -5,10 +5,11 @@ import { parseArgs } from 'node:util';
 import { demoSession } from '../src/demo.mjs';
 import { buildRows } from '../src/layout.mjs';
 import { launch } from '../src/launcher.mjs';
+import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
-import { codexHome, executable, gitForProject, memoryForHost, titleForSession } from '../src/system.mjs';
+import { cmuxExecutable, codexHome, executable, gitForProject, memoryForHost, titleForSession } from '../src/system.mjs';
 import { clearGraphics, paint, supportsGraphics } from '../src/terminal.mjs';
-import { loadTheme } from '../src/theme.mjs';
+import { loadTheme, saveTheme, themeCatalog, themePath, themePreset } from '../src/theme.mjs';
 import { renderPane, watch } from '../src/watch.mjs';
 import { chooseSession, waitControl } from '../src/session-store.mjs';
 
@@ -22,6 +23,7 @@ const help = `hjs-codex-hud ${version}
   hjs-codex-hud preview             显示合成示例
   hjs-codex-hud preview --visual    在独立屏幕预览 E4b，按 Ctrl+C 退出
   hjs-codex-hud render <日志>        从指定会话日志输出 HUD
+  hjs-codex-hud theme list|show|set|import  查看或设置主题
   hjs-codex-hud doctor              检查安装及当前终端
   hjs-codex-hud --version           显示版本
 
@@ -70,7 +72,7 @@ async function preview(args) {
 
 async function doctor() {
     const [codex, cmux, git] = await Promise.all([
-        executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), executable('cmux'), executable('git'),
+        executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'),
     ]);
     const platform = process.platform === 'darwin';
     const split = Boolean(process.env.CMUX_WORKSPACE_ID && process.env.CMUX_SURFACE_ID);
@@ -81,11 +83,33 @@ async function doctor() {
     return platform && codex ? 0 : 1;
 }
 
+async function configureTheme(args) {
+    const [action, input, mode] = args;
+    if (action === 'list' && args.length === 1) {
+        for (const [id, theme] of Object.entries(themeCatalog())) console.log(id + ' · ' + theme.name);
+        return;
+    }
+    if (action === 'show' && args.length === 1) {
+        console.log(JSON.stringify({ path: themePath(), theme: loadTheme() }, null, 2));
+        return;
+    }
+    if (action === 'set' && input && args.length <= 3) {
+        console.log(await saveTheme(themePreset(input, mode)));
+        return;
+    }
+    if (action === 'import' && input && args.length === 2) {
+        console.log(await saveTheme(JSON.parse(readFileSync(input, 'utf8'))));
+        return;
+    }
+    throw new Error('用法：theme list | theme show | theme set <编号> [dark|light] | theme import <theme.json>');
+}
+
 async function main(args) {
     const [command, ...rest] = args;
     if (command === '--help' || command === '-h' || command === 'help') return console.log(help);
     if (command === '--version' || command === '-v') return console.log(version);
     if (command === 'doctor') return doctor();
+    if (command === 'theme') return configureTheme(rest);
     if (command === 'preview') return preview(rest);
     if (command === 'render') {
         const { values, positionals } = opts(rest);
@@ -101,6 +125,15 @@ async function main(args) {
             throw new Error('用法：hjs-codex-hud watch [PID]。');
         }
         return watch(await chooseSession(Number(rest[0])), { useAlternateScreen: true });
+    }
+    if (command === '_hook' && !rest.length) {
+        try {
+            await runSessionHook(fileURLToPath(import.meta.url));
+        } catch (error) {
+            // HUD errors must never interrupt a Codex session.
+            if (process.env.HJS_CODEX_HUD_DEBUG === '1') console.error('hjs-codex-hud: ' + error.message);
+        }
+        return;
     }
     if (command === '_watch' && rest.length === 1) return watch(await waitControl(rest[0]));
     return launch(fileURLToPath(import.meta.url), command === '--' ? rest : args);

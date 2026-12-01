@@ -27,7 +27,38 @@ export async function executable(name, path = process.env.PATH ?? '') {
     }
 }
 
-export function rootRolloutFromOpenFiles(output, home) {
+export async function cmuxExecutable(env = process.env) {
+    return await executable('cmux', env.PATH)
+        ?? (env.CMUX_BUNDLED_CLI_PATH ? executable(env.CMUX_BUNDLED_CLI_PATH, env.PATH) : undefined);
+}
+
+function readRolloutHeader(file) {
+    const head = Buffer.alloc(128 * 1024);
+    const descriptor = openSync(file, 'r');
+    try {
+        const size = readSync(descriptor, head);
+        return jsonRecord(head.toString('utf8', 0, size).split('\n', 1)[0]);
+    } finally {
+        closeSync(descriptor);
+    }
+}
+
+export function verifySessionFile(file, home, sessionId) {
+    if (!file || !isAbsolute(file)) return undefined;
+    try {
+        const root = realpathSync(join(home, 'sessions'));
+        const path = realpathSync(file);
+        const fromRoot = relative(root, path);
+        if (!fromRoot || fromRoot === '..' || fromRoot.startsWith('../') || isAbsolute(fromRoot) ||
+            !/^rollout-.*\.jsonl$/.test(basename(path)) || !statSync(path).isFile()) return undefined;
+        const record = readRolloutHeader(path);
+        if (isRootSession(record) && record.payload.id === sessionId) return path;
+    } catch {
+        // The rollout may not yet have a header or may have been moved.
+    }
+}
+
+export function rootRolloutFromOpenFiles(output, home, sessionId) {
     let root;
     try {
         root = realpathSync(join(home, 'sessions'));
@@ -54,29 +85,21 @@ export function rootRolloutFromOpenFiles(output, home) {
     }
     for (const { file } of candidates.sort((a, b) => b.modified - a.modified)) {
         try {
-            const head = Buffer.alloc(128 * 1024);
-            const descriptor = openSync(file, 'r');
-            let size;
-            try {
-                size = readSync(descriptor, head);
-            } finally {
-                closeSync(descriptor);
-            }
-            const line = head.toString('utf8', 0, size).split('\n', 1)[0];
-            if (isRootSession(jsonRecord(line))) return file;
+            const record = readRolloutHeader(file);
+            if (isRootSession(record) && (!sessionId || record.payload.id === sessionId)) return file;
         } catch {
             // A new rollout's header may not be available yet.
         }
     }
 }
 
-export async function findSessionFile(pid, home) {
+export async function findSessionFile(pid, home, sessionId) {
     if (!Number.isSafeInteger(pid) || pid < 1) return undefined;
     try {
         const { stdout } = await exec('/usr/sbin/lsof', ['-nP', '-p', String(pid), '-F0fan'], {
             timeout: 1000, maxBuffer: 2 * MIB,
         });
-        return rootRolloutFromOpenFiles(stdout, home);
+        return rootRolloutFromOpenFiles(stdout, home, sessionId);
     } catch {
         return undefined;
     }

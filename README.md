@@ -4,7 +4,7 @@
 
 这是一个适用于 macOS 的独立实时状态窗。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。安装只需要这一个 HUD 包。它自带会话日志解析、布局、主题和绘制代码。
 
-[安装](#安装) · [使用](#使用) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
+[Codex 插件](#codex-插件) · [终端安装](#homebrew) · [使用](#使用) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
 
 ![HJS Codex HUD 在 cmux 中显示 E4b 三色渐变、分段进度条和会话统计](docs/e4b.png)
 
@@ -30,7 +30,24 @@
 
 ## 安装
 
-需要 **macOS 和 Codex CLI**。Git 用于读取项目状态。cmux 可选，用于自动打开和收起 HUD 窗格。
+需要 **macOS 和 Codex CLI**。Git 用于读取项目状态。cmux 可用于自动打开和收起 HUD 窗格。
+
+### Codex 插件
+
+如果已安装 Node.js 22 或更新版本，可以用 Codex 安装本项目的插件，程序随插件一起安装。
+
+```sh
+codex plugin marketplace add jacegarage/hjs-codex-hud
+codex plugin add hjs-codex-hud@jacegarage
+```
+
+然后打开 Codex，可以直接说「检查一下我的 HUD」「列出 HUD 主题」或「把 HUD 改成浅色橙柚薄荷」。插件内置的 Skill 会调用随包程序，读取配置、预览或应用主题。
+
+要在普通 `codex` 会话中使用 HUD，在 `/hooks` 里审查并信任 HJS Codex HUD 的 `SessionStart` 和 `SessionEnd`，再开始或恢复会话。cmux 会打开独立 HUD 窗格。普通终端可让 Codex 给出 HUD 的 `watch` 命令，然后在同一目录的另一个 shell 运行。用相同目录同时打开多个会话时，按提示加上对应 PID。
+
+使用插件自动显示时直接运行 `codex`。使用下方的终端启动命令时，启动器会负责显示 HUD。
+
+[Codex 插件](https://developers.openai.com/plugins/build/plugins) · [会话钩子](https://learn.chatgpt.com/docs/hooks)
 
 ### Homebrew
 
@@ -45,7 +62,7 @@ Homebrew 会自动添加该配方源，并安装 Node.js。更新时运行 `brew
 如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
 
 ```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.1.0-hubery/hjs-codex-hud-0.1.0.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.2.0-hubery/hjs-codex-hud-0.2.0.tgz
 ```
 
 ### 检查安装
@@ -89,7 +106,15 @@ hjs-codex-hud watch
 
 ## 主题
 
-自定义颜色放在 `~/.config/hjs-codex-hud/theme.json`，也可以用 `HJS_CODEX_HUD_THEME` 指定文件。省略的字段沿用 [E4b 默认配置](src/theme.mjs)。从预览页导出的配置可直接使用。
+自定义颜色放在 `~/.config/hjs-codex-hud/theme.json`，也可以用 `HJS_CODEX_HUD_THEME` 指定文件。省略的字段沿用 [E4b 默认配置](src/theme.mjs)。主题变更会随 HUD 刷新生效。可从预览页导出配置，也可以使用 CLI。
+
+```sh
+hjs-codex-hud theme list
+hjs-codex-hud theme set B2b light
+hjs-codex-hud theme show
+```
+
+已有 `theme.json` 可通过 `hjs-codex-hud theme import <文件>` 导入。
 
 ```json
 {
@@ -124,7 +149,7 @@ git clone https://github.com/jacegarage/hjs-codex-hud.git
 cd hjs-codex-hud
 npm test
 npm pack
-npm install -g ./hjs-codex-hud-0.1.1.tgz
+npm install -g ./hjs-codex-hud-0.2.0.tgz
 ```
 
 运行 `hjs-codex-hud preview --plain` 检查安装。

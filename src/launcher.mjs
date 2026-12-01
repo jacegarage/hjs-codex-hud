@@ -1,11 +1,11 @@
 import { execFile, spawn } from 'node:child_process';
-import { realpath, rm, writeFile, rename } from 'node:fs/promises';
+import { realpath, rm } from 'node:fs/promises';
 import { constants } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
-import { codexHome, executable } from './system.mjs';
-import { newControlDirectory } from './session-store.mjs';
+import { cmuxExecutable, codexHome, executable } from './system.mjs';
+import { newControlDirectory, writeControl } from './session-store.mjs';
 
 const exec = promisify(execFile);
 const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
@@ -36,6 +36,23 @@ async function resize(cmuxBin, workspace, source, target) {
     }
 }
 
+export async function openHudPane(cmuxBin, workspace, source, entry, control) {
+    const command = 'exec ' + [process.execPath, entry, '_watch', control].map(quote).join(' ');
+    const result = JSON.parse(await cmux(cmuxBin, [
+        '--json', 'new-split', 'down', '--workspace', workspace, '--surface', source,
+        '--focus', 'false', '--command', command,
+    ]));
+    const surface = result.surface_id ?? result.surface_ref ?? result.panel_id;
+    if (typeof surface !== 'string' || !surface) throw new Error('cmux 没有返回新 HUD 窗格的标识。');
+    const resized = resize(cmuxBin, workspace, source, result.pane_ref).catch(() => {});
+    return { surface, resized };
+}
+
+export async function closeHudPane(cmuxBin, workspace, surface) {
+    await cmux(cmuxBin, ['close-surface', '--workspace', workspace, '--surface', surface, '--force'])
+        .catch(() => {}); // The pane may have closed when the watcher exited.
+}
+
 function childStatus(child) {
     return new Promise((resolve, reject) => {
         child.once('error', reject);
@@ -48,14 +65,13 @@ export async function launch(entry, args) {
     if (!process.stdin.isTTY) throw new Error('启动交互式 Codex 需要终端。');
     const automatic = Boolean(workspace && source && process.env.HJS_CODEX_HUD_NO_SPLIT !== '1');
     const [cmuxBin, codex] = await Promise.all([
-        automatic ? executable('cmux') : undefined, executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'),
+        automatic ? cmuxExecutable() : undefined, executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'),
     ]);
     if (!codex) throw new Error('没有找到 codex，请运行 hjs-codex-hud doctor 检查。');
 
     const cwd = await realpath(process.cwd());
     const directory = await newControlDirectory();
     const control = join(directory, 'session.json');
-    const command = 'exec ' + [process.execPath, entry, '_watch', control].map(quote).join(' ');
     let surface;
     let child;
     let relay;
@@ -63,18 +79,11 @@ export async function launch(entry, args) {
     let resizePromise;
     try {
         if (cmuxBin) {
-            const result = JSON.parse(await cmux(cmuxBin, [
-                '--json', 'new-split', 'down', '--workspace', workspace, '--surface', source,
-                '--focus', 'false', '--command', command,
-            ]));
-            surface = result.surface_id ?? result.surface_ref ?? result.panel_id;
-            if (typeof surface !== 'string' || !surface) throw new Error('cmux 没有返回新 HUD 窗格的标识。');
-
-            resizePromise = resize(cmuxBin, workspace, source, result.pane_ref).catch(() => {
-                process.stderr.write('HUD 窗格沿用 cmux 的默认高度。\n');
-            });
+            const pane = await openHudPane(cmuxBin, workspace, source, entry, control);
+            surface = pane.surface;
+            resizePromise = pane.resized;
         }
-        const env = { ...process.env, CODEX_HOME: codexHome() };
+        const env = { ...process.env, CODEX_HOME: codexHome(), HJS_CODEX_HUD_LAUNCHER: '1' };
         child = spawn(codex, ['--no-daemon', ...args], { stdio: 'inherit', env });
         const status = childStatus(child);
         // The status may settle before the private control file is published.
@@ -86,14 +95,13 @@ export async function launch(entry, args) {
         process.on('SIGINT', handleInterrupt);
         process.on('SIGTERM', relay);
         process.on('SIGHUP', relay);
-        await writeFile(control + '.tmp', JSON.stringify({
+        await writeControl(control, {
             pid: child.pid, owner: process.pid, home: env.CODEX_HOME, codex, cwd,
             theme: process.env.HJS_CODEX_HUD_THEME && resolve(process.env.HJS_CODEX_HUD_THEME),
             xdgConfigHome: process.env.XDG_CONFIG_HOME && resolve(process.env.XDG_CONFIG_HOME),
             graphics: process.env.HJS_CODEX_HUD_GRAPHICS,
             noColor: process.env.NO_COLOR,
-        }), { mode: 0o600 });
-        await rename(control + '.tmp', control);
+        });
         return await status;
     } finally {
         if (relay) {
@@ -105,8 +113,7 @@ export async function launch(entry, args) {
         await rm(directory, { recursive: true, force: true });
         await resizePromise;
         if (surface) {
-            await cmux(cmuxBin, ['close-surface', '--workspace', workspace, '--surface', surface, '--force'])
-                .catch(() => {}); // cmux may already have closed a pane whose watch process exited.
+            await closeHudPane(cmuxBin, workspace, surface);
         }
     }
 }
