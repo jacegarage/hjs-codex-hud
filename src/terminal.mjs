@@ -122,6 +122,30 @@ function capsuleImage(tiles, color, id) {
     return placeImage(buffer, { id, width, height, columns: tiles.length, rows: 1, depth: -1, channels: 4 });
 }
 
+function blockImage(tiles, color, id) {
+    const width = tiles.length * TILE_WIDTH;
+    const buffer = Buffer.alloc(width * TILE_HEIGHT * 4);
+    const [r, g, b] = imageColor(rgb(color));
+
+    for (let y = 0; y < TILE_HEIGHT; y += 1) {
+        // Draw a staggered 1-pixel dot pattern at an 8×16 terminal cell.
+        const dotX = Math.floor(y / 4) % 2 * 2;
+        for (let x = 0; x < width; x += 1) {
+            const filled = tiles[Math.floor(x / TILE_WIDTH)] === '█';
+            const dot = x % 4 >= dotX && x % 4 < dotX + 2 && y % 4 < 2;
+            if (!filled && !dot) continue;
+            const offset = (y * width + x) * 4;
+            buffer[offset] = r;
+            buffer[offset + 1] = g;
+            buffer[offset + 2] = b;
+            buffer[offset + 3] = 255;
+        }
+    }
+    return placeImage(buffer, {
+        id, width, height: TILE_HEIGHT, columns: tiles.length, rows: 1, depth: -1, channels: 4,
+    });
+}
+
 export function clearGraphics() {
     return IMAGE_IDS.map(id => kitty(`a=d,d=I,i=${id},q=2`)).join('');
 }
@@ -141,7 +165,8 @@ export function paint(lines, { theme, columns, rows, graphics = false, ansi = tr
             const id = IMAGE_IDS[imageId];
             let output = visibleRun(run, ansi);
             if (graphics && run.meter && id && y < rows && x + width <= columns) {
-                rasters.push(`${ESC}[${y + 1};${x + 1}H` + capsuleImage(run.text, run.color, id));
+                const renderMeter = run.meter === 'a' ? blockImage : capsuleImage;
+                rasters.push(`${ESC}[${y + 1};${x + 1}H` + renderMeter(run.text, run.color, id));
                 imageId += 1;
                 output = ' '.repeat(width);
             }

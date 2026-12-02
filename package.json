@@ -1,6 +1,6 @@
 {
   "name": "hjs-codex-hud",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A standalone terminal HUD for Codex CLI on macOS",
   "type": "module",
   "license": "MIT",

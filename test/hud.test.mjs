@@ -77,6 +77,27 @@ test('Kitty output has a background and three transparent capsule overlays', () 
     assert.match(result, /32%/);
 });
 
+test('A3a draws solid blocks and transparent dots in terminal graphics', () => {
+    const theme = themePreset('A3a');
+    const { data, now } = demoSession();
+    const lines = buildRows(data, { columns: 120, theme, now });
+    const result = paint(lines, { theme, columns: 120, rows: 12, graphics: true });
+    const placements = [...result.matchAll(/\x1b_Ga=T,([^;]+);([^\x1b]+)\x1b\\/g)];
+    assert.equal(placements.length, 4);
+    assert.match(placements[0][1], /f=24,.*i=825401,z=-2/);
+    assert.match(placements[1][1], /f=32,.*c=10,r=1,i=825402,z=-1/);
+    const pixels = inflateSync(Buffer.from(placements[1][2], 'base64'));
+    assert.equal(pixels.length, 10 * 16 * 32 * 4);
+    const alpha = (tile, x, y) => pixels[(y * 160 + tile * 16 + x) * 4 + 3];
+    assert.equal(alpha(2, 15, 31), 255);
+    assert.equal(alpha(3, 0, 0), 255);
+    assert.equal(alpha(3, 2, 0), 0);
+    assert.equal(alpha(3, 0, 4), 0);
+    assert.equal(alpha(3, 2, 4), 255);
+    assert.doesNotMatch(result, /█|░/);
+    assert.match(paint(lines, { theme, ansi: false }), /上下文 █{3}░{7} 32%/);
+});
+
 test('rollout reading handles interleaved quotas, half-written records and truncation', async t => {
     const directory = await temp(t);
     const file = join(directory, 'session.jsonl');

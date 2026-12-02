@@ -112,7 +112,7 @@ const PLAN_NAMES = {
 function meter(value, width, color, style) {
     const filled = Math.round(Math.max(0, Math.min(100, value)) * width / 100);
     const [full, empty] = BAR_STYLES[style];
-    return { ...run(full.repeat(filled) + empty.repeat(width - filled), color), meter: style === 'b' };
+    return { ...run(full.repeat(filled) + empty.repeat(width - filled), color), meter: style === 'a' || style === 'b' ? style : false };
 }
 
 function statusPart(value, label, theme) {
