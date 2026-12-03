@@ -6,13 +6,13 @@ const TILE_WIDTH = 16;
 const TILE_HEIGHT = 32;
 const BLOCK_CELL_WIDTH = 32;
 const BLOCK_CELL_HEIGHT = 64;
-// The HTML gallery's █/░ glyphs occupy the central 2/3 of the line.
-// The light shade has six staggered rows, with two dots per cell in each row.
-const BLOCK_TOP = 11;
-const SHADE_ROW_HEIGHT = 7;
+// Use the gallery's six staggered rows with enough height to read in a terminal.
+const SHADE_ROW_HEIGHT = 8;
 const SHADE_ROWS = 6;
 const SHADE_DOT_WIDTH = 5;
-const SHADE_DOT_HEIGHT = 5;
+const SHADE_DOT_HEIGHT = 6;
+const BLOCK_HEIGHT = SHADE_ROWS * SHADE_ROW_HEIGHT;
+const BLOCK_TOP = (BLOCK_CELL_HEIGHT - BLOCK_HEIGHT) / 2;
 const IMAGE_IDS = [825401, 825402, 825403, 825404, 825405];
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -136,9 +136,8 @@ function blockImage(tiles, color, id) {
     const buffer = Buffer.alloc(width * BLOCK_CELL_HEIGHT * 4);
     const [r, g, b] = imageColor(rgb(color));
     const dotPitch = BLOCK_CELL_WIDTH / 2;
-    const bandHeight = SHADE_ROWS * SHADE_ROW_HEIGHT;
 
-    for (let y = 0; y < bandHeight; y += 1) {
+    for (let y = 0; y < BLOCK_HEIGHT; y += 1) {
         const shadeRow = Math.floor(y / SHADE_ROW_HEIGHT);
         const dotStart = shadeRow % 2 === 0 ? 11 : 3;
         const isDotRow = y % SHADE_ROW_HEIGHT < SHADE_DOT_HEIGHT;

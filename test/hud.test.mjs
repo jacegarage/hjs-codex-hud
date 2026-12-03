@@ -77,7 +77,7 @@ test('Kitty output has a background and three transparent capsule overlays', () 
     assert.match(result, /32%/);
 });
 
-test('B4a matches the gallery block height and staggered dots for every meter', () => {
+test('B4a centers a taller block with the gallery dots for every meter', () => {
     const theme = themePreset('B4a');
     const { data, now } = demoSession();
     const lines = buildRows(data, { columns: 120, theme, now });
@@ -93,13 +93,13 @@ test('B4a matches the gallery block height and staggered dots for every meter', 
         const alpha = (cell, x, y) => pixels[(y * width + cell * 32 + x) * 4 + 3];
         const spans = (cell, x, limit) => Array.from({ length: limit }, (_, y) => alpha(cell, x, y))
             .flatMap((value, y, values) => value === 255 && values[y - 1] !== 255 ? [y] : []);
-        assert.deepEqual(spans(filled - 1, 31, 64), [11]);
-        assert.equal(alpha(filled - 1, 31, 52), 255);
-        assert.equal(alpha(filled - 1, 31, 53), 0);
-        assert.deepEqual(spans(filled, 11, 64), [11, 25, 39]);
-        assert.deepEqual(spans(filled, 3, 64), [18, 32, 46]);
-        assert.deepEqual(spans(filled, 27, 64), [11, 25, 39]);
-        assert.deepEqual(spans(filled, 19, 64), [18, 32, 46]);
+        assert.deepEqual(spans(filled - 1, 31, 64), [8]);
+        assert.equal(alpha(filled - 1, 31, 55), 255);
+        assert.equal(alpha(filled - 1, 31, 56), 0);
+        assert.deepEqual(spans(filled, 11, 64), [8, 24, 40]);
+        assert.deepEqual(spans(filled, 3, 64), [16, 32, 48]);
+        assert.deepEqual(spans(filled, 27, 64), [8, 24, 40]);
+        assert.deepEqual(spans(filled, 19, 64), [16, 32, 48]);
         assert.deepEqual(spans(filled, 8, 64), []);
     }
     assert.doesNotMatch(result, /█|░/);
