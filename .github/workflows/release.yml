@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -52,8 +52,11 @@ jobs:
           cd "$RUNNER_TEMP/hud-release"
           shasum -a 256 "$asset" > SHA256SUMS.txt
           shasum -a 256 -c SHA256SUMS.txt
-          npm install --global --prefix "$RUNNER_TEMP/hud-install" --offline "./$asset"
-          "$RUNNER_TEMP/hud-install/bin/cxhud" preview --plain --columns 120
+          mkdir "$RUNNER_TEMP/hud-check"
+          tar -xzf "$asset" -C "$RUNNER_TEMP/hud-check"
+          entry="$RUNNER_TEMP/hud-check/package/bin/cxhud.mjs"
+          test "$("$entry" --version)" = "$version"
+          "$entry" preview --plain --columns 120
           printf 'asset=%s\nversion=%s\n' "$asset" "$version" >> "$GITHUB_OUTPUT"
       - name: 发布 GitHub Release
         env:
