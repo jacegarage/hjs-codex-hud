@@ -67,7 +67,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
 
 ```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.3.1-hubery/hjs-codex-hud-0.3.1.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.3.2-hubery/hjs-codex-hud-0.3.2.tgz
 ```
 
 ## 使用
@@ -152,8 +152,7 @@ cxhud theme show
 git clone https://github.com/jacegarage/hjs-codex-hud.git
 cd hjs-codex-hud
 npm test
-npm pack
-npm install -g ./hjs-codex-hud-0.3.1.tgz
+npm install -g "$(npm pack --silent)"
 ```
 
 运行 `cxhud preview --plain` 检查安装。
