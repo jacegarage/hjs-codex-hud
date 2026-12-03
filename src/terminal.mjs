@@ -4,6 +4,15 @@ import { rgb } from './theme.mjs';
 const ESC = '\x1b';
 const TILE_WIDTH = 16;
 const TILE_HEIGHT = 32;
+const BLOCK_CELL_WIDTH = 32;
+const BLOCK_CELL_HEIGHT = 64;
+// Use the gallery's six staggered rows with enough height to read in a terminal.
+const SHADE_ROW_HEIGHT = 8;
+const SHADE_ROWS = 6;
+const SHADE_DOT_WIDTH = 5;
+const SHADE_DOT_HEIGHT = 6;
+const BLOCK_HEIGHT = SHADE_ROWS * SHADE_ROW_HEIGHT;
+const BLOCK_TOP = (BLOCK_CELL_HEIGHT - BLOCK_HEIGHT) / 2;
 const IMAGE_IDS = [825401, 825402, 825403, 825404, 825405];
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -123,18 +132,21 @@ function capsuleImage(tiles, color, id) {
 }
 
 function blockImage(tiles, color, id) {
-    const width = tiles.length * TILE_WIDTH;
-    const buffer = Buffer.alloc(width * TILE_HEIGHT * 4);
+    const width = tiles.length * BLOCK_CELL_WIDTH;
+    const buffer = Buffer.alloc(width * BLOCK_CELL_HEIGHT * 4);
     const [r, g, b] = imageColor(rgb(color));
+    const dotPitch = BLOCK_CELL_WIDTH / 2;
 
-    for (let y = 0; y < TILE_HEIGHT; y += 1) {
-        // Draw a staggered 1-pixel dot pattern at an 8×16 terminal cell.
-        const dotX = Math.floor(y / 4) % 2 * 2;
+    for (let y = 0; y < BLOCK_HEIGHT; y += 1) {
+        const shadeRow = Math.floor(y / SHADE_ROW_HEIGHT);
+        const dotStart = shadeRow % 2 === 0 ? 11 : 3;
+        const isDotRow = y % SHADE_ROW_HEIGHT < SHADE_DOT_HEIGHT;
         for (let x = 0; x < width; x += 1) {
-            const filled = tiles[Math.floor(x / TILE_WIDTH)] === '█';
-            const dot = x % 4 >= dotX && x % 4 < dotX + 2 && y % 4 < 2;
+            const filled = tiles[Math.floor(x / BLOCK_CELL_WIDTH)] === '█';
+            const dotX = x % dotPitch - dotStart;
+            const dot = isDotRow && dotX >= 0 && dotX < SHADE_DOT_WIDTH;
             if (!filled && !dot) continue;
-            const offset = (y * width + x) * 4;
+            const offset = ((y + BLOCK_TOP) * width + x) * 4;
             buffer[offset] = r;
             buffer[offset + 1] = g;
             buffer[offset + 2] = b;
@@ -142,7 +154,7 @@ function blockImage(tiles, color, id) {
         }
     }
     return placeImage(buffer, {
-        id, width, height: TILE_HEIGHT, columns: tiles.length, rows: 1, depth: -1, channels: 4,
+        id, width, height: BLOCK_CELL_HEIGHT, columns: tiles.length, rows: 1, depth: -1, channels: 4,
     });
 }
 
