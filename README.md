@@ -157,6 +157,6 @@ npm install -g "$(npm pack --silent)"
 
 运行 `cxhud preview --plain` 检查安装。
 
-推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线用 Node.js 测试、打包和试装，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
+推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 
 [Homebrew 配方](https://github.com/jacegarage/homebrew-tap) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)

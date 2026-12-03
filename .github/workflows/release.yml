@@ -52,9 +52,11 @@ jobs:
           cd "$RUNNER_TEMP/hud-release"
           shasum -a 256 "$asset" > SHA256SUMS.txt
           shasum -a 256 -c SHA256SUMS.txt
-          # The package contains JavaScript and restricts installation to macOS.
-          npm install --global --prefix "$RUNNER_TEMP/hud-install" --os=darwin --offline "./$asset"
-          "$RUNNER_TEMP/hud-install/bin/cxhud" preview --plain --columns 120
+          mkdir "$RUNNER_TEMP/hud-check"
+          tar -xzf "$asset" -C "$RUNNER_TEMP/hud-check"
+          entry="$RUNNER_TEMP/hud-check/package/bin/cxhud.mjs"
+          test "$("$entry" --version)" = "$version"
+          "$entry" preview --plain --columns 120
           printf 'asset=%s\nversion=%s\n' "$asset" "$version" >> "$GITHUB_OUTPUT"
       - name: 发布 GitHub Release
         env:

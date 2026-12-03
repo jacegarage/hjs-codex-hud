@@ -2,7 +2,7 @@
 
 ## 尚未发布
 
-- 2026-12-04 GitHub Actions 使用 Linux 托管运行器打包纯 JavaScript，试装时继续校验 macOS 目标。版本标签仍自动触发构建和发布。
+- 2026-12-04 GitHub Actions 使用 Linux 托管运行器打包纯 JavaScript，并试跑安装包内的程序。安装包继续限定 macOS，版本标签仍自动触发构建和发布。
 
 ## 0.3.2
 
