@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { buildRows } from './layout.mjs';
+import { renderHud } from './render.mjs';
 import { RolloutReader } from './rollout.mjs';
 import { environmentForProject, findSessionFile, gitForProject, memoryForHost, titleForSession, verifySessionFile } from './system.mjs';
-import { clearGraphics, paint, supportsGraphics } from './terminal.mjs';
+import { clearGraphics, supportsGraphics } from './terminal.mjs';
 import { loadTheme } from './theme.mjs';
 import { endControl, running } from './session-store.mjs';
 
@@ -51,9 +51,7 @@ class HostData {
 export function renderPane(data, { theme, graphics, ansi, now } = {}) {
     const columns = Math.max(12, process.stdout.columns || 100);
     const height = Math.max(1, process.stdout.rows || 12);
-    const lines = buildRows(data, { columns, theme, now });
-    const visible = lines.slice(0, height);
-    return HOME_CLEAR + paint(visible, { theme, columns, rows: height, graphics, ansi });
+    return HOME_CLEAR + renderHud(data, { theme, columns, rows: height, graphics, ansi, now });
 }
 
 export async function watch(control, { useAlternateScreen = false } = {}) {

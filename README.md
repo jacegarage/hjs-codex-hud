@@ -1,12 +1,12 @@
-# HJS Codex HUD
+# HJS Agent HUD
 
-**在终端里看清 Codex 正在做什么，还剩多少上下文和额度。**
+**在终端里查看 Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
 
-这是一个适用于 macOS 的独立实时状态窗。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。安装只需要这一个 HUD 包。它自带会话日志解析、布局、主题和绘制代码。
+Codex 使用独立窗格，Antigravity 使用输入区下方的多行状态栏。两端共用布局、主题和文字进度条。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。安装只需要这一个 HUD 包。它自带会话日志解析、布局、主题和绘制代码。
 
-[Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
+[Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
 
-![HJS Codex HUD 在 cmux 中显示 E4b 三色渐变、分段进度条和会话统计](docs/e4b.png)
+![HJS Agent HUD 在 cmux 中显示 E4b 三色渐变、分段进度条和会话统计](docs/e4b.png)
 
 *E4b 实机预览。图中的会话、项目和数值均为示例数据。*
 
@@ -20,7 +20,7 @@
 
 预览页展示完整 HUD。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
 
-## 能看到什么
+## Codex 能看到什么
 
 - **当前会话**：模型和推理强度、项目、Git 分支与改动数量、标题、审批、沙箱及套餐。
 - **用量**：上下文、5 小时和周额度、刷新时间、缓存命中、内存、输入和输出 Token。
@@ -29,6 +29,27 @@
 标题可以随窗格宽度折行。文字模式保留状态、百分比和字符进度条。
 
 ## 安装
+
+开发版沿用包名 `hjs-codex-hud`、命令 `cxhud` 和现有主题路径。公开版 0.3.2 仅支持 Codex。
+
+### Antigravity CLI
+
+macOS 上需要 agy 和 Node.js 22 或更高版本。从源码目录试用，先运行 `node bin/cxhud.mjs antigravity --demo --plain --columns 120`。将下面的字段合并到 `~/.gemini/antigravity-cli/settings.json`，替换两个绝对路径。若已有自定义命令，先保存原值。重启 agy 生效。恢复时还原原值或删除新增的 statusLine。
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "/absolute/path/to/node /absolute/path/to/bin/cxhud.mjs antigravity",
+    "enabled": true,
+    "stack_with_default": false
+  }
+}
+```
+
+入口从 [statusLine](https://antigravity.google/docs/cli/statusline/) 的标准输入读取一份 JSON，输出多行 ANSI 文字。可加 `--plain` 关闭颜色。会话标题可能显示在终端中。按字段显示模型、模式、沙箱、待确认操作、任务、子代理、产物、估算费用、上下文和累计输入输出。明确的 5 小时和周窗口展示已用比例，缺失时隐藏。另取本机内存，仅在当前 Git 工作目录与输入一致时查 Git 状态。无需 cmux，不读取会话库、凭据或聊天记录，不主动请求网络。该接口面向 CLI，未适配桌面 App。
+
+### Codex CLI
 
 需要 **macOS 和 Codex CLI**。Git 用于读取项目状态。cmux 可用于自动打开和收起 HUD 窗格。
 
@@ -94,7 +115,7 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 
 ### Codex 插件入口
 
-1. 在项目目录运行 `codex --no-daemon`。用 `/hooks` 审查并信任 HJS Codex HUD 的 `SessionStart` 和 `SessionEnd`。
+1. 在项目目录运行 `codex --no-daemon`。用 `/hooks` 审查并信任 HJS Agent HUD 的 `SessionStart` 和 `SessionEnd`。
 2. 开始或恢复会话。新会话可先发一句「检查 HJS HUD」。恢复上次会话时可用 `codex --no-daemon resume --last`。
 3. cmux 会自动打开 HUD。普通终端可在 Codex 里说「给我这个项目的 HJS HUD 手动连接命令」，把 Codex 给出的 `node "<插件目录>/bin/cxhud.mjs" watch` 命令放到同一项目目录下的第二个 shell 执行。安装时也可以加 `--json`，用输出中的 `installedPath` 找到插件目录。
 

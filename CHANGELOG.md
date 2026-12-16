@@ -2,6 +2,8 @@
 
 ## 尚未发布
 
+- HJS Agent HUD 增加 Antigravity CLI 多行状态栏。Codex 会话日志和 Antigravity 状态栏输入分开解析，共用主题、布局和终端渲染。包名和命令保持不变。
+
 - 2026-12-04 GitHub Actions 使用 Linux 托管运行器打包纯 JavaScript，并试跑安装包内的程序。安装包继续限定 macOS，版本标签仍自动触发构建和发布。
 
 ## 0.3.2

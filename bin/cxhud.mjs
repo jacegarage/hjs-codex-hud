@@ -2,23 +2,26 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { demoSession } from '../src/demo.mjs';
-import { buildRows } from '../src/layout.mjs';
+import { demoAntigravity, demoSession } from '../src/demo.mjs';
+import { antigravitySession, readStatus } from '../src/antigravity.mjs';
+import { renderHud } from '../src/render.mjs';
 import { launch } from '../src/launcher.mjs';
 import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
 import { cmuxExecutable, codexHome, executable, gitForProject, memoryForHost, titleForSession } from '../src/system.mjs';
-import { clearGraphics, paint, supportsGraphics } from '../src/terminal.mjs';
+import { clearGraphics, supportsGraphics } from '../src/terminal.mjs';
 import { loadTheme, saveTheme, themeCatalog, themePath, themePreset } from '../src/theme.mjs';
 import { renderPane, watch } from '../src/watch.mjs';
 import { chooseSession, waitControl } from '../src/session-store.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-const help = `cxhud ${version}
+const help = `HJS Agent HUD · cxhud ${version}
 
 用法
   cxhud [--] [Codex 参数]     启动 Codex，cmux 中会自动打开 HUD
+  cxhud antigravity        从标准输入读取 Antigravity CLI 状态栏 JSON
+  cxhud antigravity --demo 显示 Antigravity 示例，支持 --plain、--columns
   cxhud watch [PID]         在另一个终端窗格打开 HUD
   cxhud preview             显示合成示例
   cxhud preview --visual    在独立屏幕预览 E4b，按 Ctrl+C 退出
@@ -29,6 +32,12 @@ const help = `cxhud ${version}
 
 preview 和 render 接受 --plain、--columns <列数>。`;
 
+function width(value) {
+    const cols = Number(value);
+    if (!Number.isInteger(cols) || cols < 12 || cols > 400) throw new Error('列数必须是 12 至 400 的整数。');
+    return cols;
+}
+
 function opts(args) {
     return parseArgs({
         args, allowPositionals: true,
@@ -37,10 +46,41 @@ function opts(args) {
 }
 
 function printRows(data, theme, options, now) {
-    const cols = Number(options.columns ?? process.stdout.columns ?? 105);
-    if (!Number.isInteger(cols) || cols < 12 || cols > 400) throw new Error('列数必须是 12 至 400 的整数。');
-    const lines = buildRows(data, { columns: cols, theme, now });
-    console.log(paint(lines, { theme, columns: cols, ansi: !options.plain && !process.env.NO_COLOR && !!process.stdout.isTTY }));
+    const columns = width(options.columns ?? process.stdout.columns ?? 105);
+    console.log(renderHud(data, { theme, columns, now, ansi: !options.plain && !process.env.NO_COLOR && !!process.stdout.isTTY }));
+}
+
+async function antigravity(args) {
+    const { values, positionals } = parseArgs({ args, options: {
+        demo: { type: 'boolean' }, plain: { type: 'boolean' }, columns: { type: 'string' },
+    } });
+    if (positionals.length || !values.demo && process.stdin.isTTY) {
+        throw new Error('请通过 Antigravity statusLine 提供输入，或用 antigravity --demo 预览。');
+    }
+    const override = values.columns === undefined ? undefined : width(values.columns);
+    const now = values.demo ? demoSession().now : new Date();
+    try {
+        const input = values.demo ? demoAntigravity() : await readStatus(process.stdin);
+        const data = antigravitySession(input, now);
+        const columns = override ?? (Number.isInteger(input.terminal_width) && input.terminal_width > 0
+            ? Math.min(400, Math.max(12, input.terminal_width)) : 100);
+        if (values.demo) {
+            data.memory = demoSession().data.memory;
+            data.git = { branch: 'main', counts: {} };
+        } else {
+            // Do not run a subprocess in an arbitrary directory sent on stdin.
+            [data.git, data.memory] = await Promise.all([
+                input.vcs?.type === 'git' && data.cwd === process.cwd() ? gitForProject(data.cwd) : undefined,
+                memoryForHost(),
+            ]);
+        }
+        const ansi = !values.plain && process.env.NO_COLOR === undefined;
+        console.log(renderHud(data, { theme: loadTheme(), columns, now, ansi, embedded: true }));
+    } catch (error) {
+        // Never print raw JSON or stack traces into a conversation's terminal.
+        if (values.demo) throw error;
+        console.log('[Antigravity] HUD 暂不可用');
+    }
 }
 
 async function preview(args) {
@@ -71,16 +111,16 @@ async function preview(args) {
 }
 
 async function doctor() {
-    const [codex, cmux, git] = await Promise.all([
-        executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'),
+    const [codex, cmux, git, agy] = await Promise.all([
+        executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'), executable('agy'),
     ]);
     const platform = process.platform === 'darwin';
     const split = Boolean(process.env.CMUX_WORKSPACE_ID && process.env.CMUX_SURFACE_ID);
     for (const [label, present] of [
-        ['macOS', platform], ['Codex CLI', codex], ['cmux（可选，用于自动分屏）', cmux], ['Git', git],
+        ['macOS', platform], ['Codex CLI', codex], ['Antigravity CLI', agy], ['cmux（可选，用于自动分屏）', cmux], ['Git', git],
         ['当前位于 cmux 窗格', split], ['Ghostty 图形模式', supportsGraphics()],
     ]) console.log((present ? '✓ ' : '– ') + label + (typeof present === 'string' ? ' ' + present : ''));
-    return platform && codex ? 0 : 1;
+    return platform && (codex || agy) ? 0 : 1;
 }
 
 async function configureTheme(args) {
@@ -108,6 +148,7 @@ async function main(args) {
     const [command, ...rest] = args;
     if (command === '--help' || command === '-h' || command === 'help') return console.log(help);
     if (command === '--version' || command === '-v') return console.log(version);
+    if (command === 'antigravity') return antigravity(rest);
     if (command === 'doctor') return doctor();
     if (command === 'theme') return configureTheme(rest);
     if (command === 'preview') return preview(rest);

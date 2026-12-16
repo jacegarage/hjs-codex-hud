@@ -1,12 +1,12 @@
 {
   "name": "hjs-codex-hud",
-  "version": "0.3.2",
+  "version": "0.4.0-dev.0",
   "description": "Live terminal HUD and theme configuration for Codex on macOS",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",
   "onboardingSkill": "./skills/hjs-hud-configure-zh-cn/SKILL.md",
   "interface": {
-    "displayName": "HJS Codex HUD",
+    "displayName": "HJS Agent HUD",
     "developerName": "Jace Garage",
     "shortDescription": "Live context, usage, and session activity",
     "category": "Productivity",

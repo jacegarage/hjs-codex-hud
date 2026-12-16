@@ -1,6 +1,14 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 
+const PLAN_NAMES = {
+    free: 'Free', go: 'Go', plus: 'Plus', pro: 'Pro', prolite: 'prolite', promax: 'promax',
+    business: 'Business', team: 'Business', enterprise: 'Enterprise', ent26: 'Enterprise',
+    self_serve_business_usage_based: 'Business', self_serve_business_prolite: 'Business Premium',
+    enterprise_cbp_usage_based: 'Enterprise', enterprise_cbp_automation: 'Enterprise (Automation)',
+    edu: 'Edu', edu_plus: 'Edu Plus', edu_pro: 'Edu Pro',
+};
+
 const BUFFER_SIZE = 128 * 1024;
 const MAX_RECORD = 4 * 1024 * 1024;
 const MAX_PENDING_TOOLS = 256;
@@ -141,6 +149,7 @@ class Session {
         const scoped = /spark/i.test(model ?? '') ? this.limits.get('spark') : undefined;
         const baseline = this.limits.get('default');
         const limit = scoped?.windows.size ? scoped : baseline;
+        const plan = limit?.plan ?? baseline?.plan;
         const total = this.tokenInfo?.total_token_usage;
         const used = this.tokenInfo?.last_token_usage?.total_tokens;
         const size = this.tokenInfo?.model_context_window ?? this.contextWindow;
@@ -161,7 +170,9 @@ class Session {
             started: this.started,
             lastReply: this.lastReply,
             windows: limit?.windows ?? new Map(),
-            plan: limit?.plan ?? baseline?.plan,
+            host: 'Codex',
+            plan,
+            planLabel: plan ? 'ChatGPT ' + (Object.hasOwn(PLAN_NAMES, plan) ? PLAN_NAMES[plan] : plan) : undefined,
             context,
             cacheHit: Number.isFinite(total?.input_tokens) && total.input_tokens > 0
                 ? 100 * Math.max(0, Math.min(1, (total.cached_input_tokens ?? 0) / total.input_tokens)) : undefined,

@@ -57,6 +57,7 @@ jobs:
           entry="$RUNNER_TEMP/hud-check/package/bin/cxhud.mjs"
           test "$("$entry" --version)" = "$version"
           "$entry" preview --plain --columns 120
+          "$entry" antigravity --demo --plain --columns 120
           printf 'asset=%s\nversion=%s\n' "$asset" "$version" >> "$GITHUB_OUTPUT"
       - name: 发布 GitHub Release
         env:
@@ -68,4 +69,4 @@ jobs:
           sed -n "/^## ${VERSION}\$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/hud-release-notes.md"
           gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/$ASSET" \
             "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
-            --title "HJS Codex HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"
+            --title "HJS Agent HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"
