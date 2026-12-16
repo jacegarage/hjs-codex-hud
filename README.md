@@ -2,7 +2,7 @@
 
 **在终端里查看 Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
 
-Codex 使用独立窗格，Antigravity 使用输入区下方的多行状态栏。两端共用布局、主题和文字进度条。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。安装只需要这一个 HUD 包。它自带会话日志解析、布局、主题和绘制代码。
+两个安装包共用布局、主题、进度条和窗格渲染。默认内嵌显示，按需选择 cmux 独立窗格。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
 
@@ -30,28 +30,24 @@ Codex 使用独立窗格，Antigravity 使用输入区下方的多行状态栏�
 
 ## 安装
 
-开发版沿用包名 `hjs-codex-hud`、命令 `cxhud` 和现有主题路径。公开版 0.3.2 仅支持 Codex。
+本节介绍开发版。已发布的 0.3.2 仅含 Codex 窗格功能。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+
+| 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
+|---|---|---|
+| `hjs-codex-hud-<版本>.tgz` | `cxhud` 或 `cxhud inline` | `cxhud pane` |
+| `hjs-antigravity-hud-<版本>.tgz` | 运行一次 `aghud install`，再启动 `agy` | `aghud pane` |
+
+下载需要的包，使用同一 Release 的 SHA256SUMS.txt 核对该文件的摘要，执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 
-macOS 上需要 agy 和 Node.js 22 或更高版本。从源码目录试用，先运行 `node bin/cxhud.mjs antigravity --demo --plain --columns 120`。将下面的字段合并到 `~/.gemini/antigravity-cli/settings.json`，替换两个绝对路径。若已有自定义命令，先保存原值。重启 agy 生效。恢复时还原原值或删除新增的 statusLine。
+`aghud preview` 预览示例。`aghud install` 只为当前用户设置 `~/.gemini/antigravity-cli/settings.json` 的 statusLine。已有其他配置时保留并提示。先用 `aghud uninstall` 撤销本工具写入的状态栏，再执行 `npm uninstall -g hjs-antigravity-hud`。更换 Node 安装位置前也先撤销再安装。
 
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "/absolute/path/to/node /absolute/path/to/bin/cxhud.mjs antigravity",
-    "enabled": true,
-    "stack_with_default": false
-  }
-}
-```
-
-入口从 [statusLine](https://antigravity.google/docs/cli/statusline/) 的标准输入读取一份 JSON，输出多行 ANSI 文字。可加 `--plain` 关闭颜色。会话标题可能显示在终端中。按字段显示模型、模式、沙箱、待确认操作、任务、子代理、产物、估算费用、上下文和累计输入输出。明确的 5 小时和周窗口展示已用比例，缺失时隐藏。另取本机内存，仅在当前 Git 工作目录与输入一致时查 Git 状态。无需 cmux，不读取会话库、凭据或聊天记录，不主动请求网络。该接口面向 CLI，未适配桌面 App。
+[statusLine](https://antigravity.google/docs/cli/statusline/) 以标准输入传 JSON。在 Ghostty 上使用实测可用的内嵌像素条，其他终端默认彩色字符。像素传输超出官方明确描述的 ANSI 能力，如遇错位或残影，使用 `HJS_CODEX_HUD_GRAPHICS=0 agy` 切换为字符点阵。独立窗格模式使用单次 --settings 及私有 Unix socket 传递筛选后的显示数据，退出后移除。两种模式均不读取 Antigravity 会话库。指标随宿主返回而变化。仅支持 CLI。
 
 ### Codex CLI
 
-需要 **macOS 和 Codex CLI**。Git 用于读取项目状态。cmux 可用于自动打开和收起 HUD 窗格。
+在 Codex CLI 0.177.3 验证了实验性 [自定义状态栏协议](https://github.com/openai/codex/tree/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline)。`cxhud inline` 仅为本次启动启用 tui_extensions_statusline 和本地 stdio MCP 提供方，按当前线程的状态快照渲染三行彩色字符。视终端宽度和可用字段省略次要信息。无需修改全局 config.toml。若当前版本不支持该特性，使用 `cxhud pane`。独立窗格通过本机日志显示更多指标和图形。Codex 插件继续使用窗格模式。
 
 ### Codex 插件
 
@@ -95,10 +91,12 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 
 ### 启动方式对照
 
+下表仅比较 Codex 独立窗格的启动方式。
+
 | 项目 | Homebrew 终端入口 | Codex 插件入口 |
 | --- | --- | --- |
 | 装完后得到什么 | Shell 中可运行的 `cxhud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
-| 启用方式 | 用 `cxhud` 启动新的 Codex 会话 | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
+| 启用方式 | 公开版 0.3.2 用 `cxhud`，新版独立模式用 `cxhud pane` | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
 | 何时连接 HUD | 启动器打开窗口或登记会话。Codex 会话日志就绪后开始显示实时数据 | 由 `SessionStart` 绑定当前会话。新会话通常在首次交互时连接 |
 | cmux 中如何显示 | 启动器自动分屏 | 已信任的会话钩子自动分屏 |
 | 普通终端如何显示 | 另开一个 shell，在同一目录运行 `cxhud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
@@ -110,7 +108,7 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 ### Homebrew 终端入口
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
-2. 在项目目录运行 `cxhud`。恢复上次会话可以用 `cxhud -- resume --last`。
+2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。公开版 0.3.2 请省略 pane。
 3. cmux 会自动打开下方 HUD。其他终端请另开窗格、标签页或窗口，进入同一项目目录，再运行 `cxhud watch`。
 
 ### Codex 插件入口
@@ -154,7 +152,7 @@ cxhud theme show
 
 ## 数据与排查
 
-终端启动器按进程绑定会话。插件会话钩子按会话 ID 绑定，HUD 通过本机文件读取 Codex 状态。配置计数由本地 Codex 进程提供。HUD 数据留在本机。
+独立窗格启动器按进程绑定会话。插件会话钩子按会话 ID 绑定，HUD 通过本机文件读取 Codex 状态。配置计数由本地 Codex 进程提供。HUD 数据留在本机。
 
 - 安装检查：终端入口运行 `cxhud doctor`。插件入口可对 Codex 说「检查 HJS HUD」。
 - 查看单条会话：`cxhud render <日志路径> --plain`
@@ -173,10 +171,12 @@ cxhud theme show
 git clone https://github.com/jacegarage/hjs-codex-hud.git
 cd hjs-codex-hud
 npm test
-npm install -g "$(npm pack --silent)"
+npm run pack:hud
+npm run verify:packages
+# 只构建一种时用 npm run pack:hud -- codex 或 npm run pack:hud -- antigravity
 ```
 
-运行 `cxhud preview --plain` 检查安装。
+两个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在两个隔离前缀分别离线安装，检查入口、主题和启用与撤销。npm 发布工作流需要单独选择宿主。
 
 推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -29,6 +29,13 @@ const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 export function themePath(env = process.env) {
     return resolve(env.HJS_CODEX_HUD_THEME ?? join(env.XDG_CONFIG_HOME || join(homedir(), '.config'),
         'hjs-codex-hud', 'theme.json'));
+}
+
+// Both agents share a base palette. A separate pane palette is optional.
+export function paneEnvironment(env = process.env, writing = false) {
+    if (env.HJS_CODEX_HUD_THEME) return env;
+    const path = join(dirname(themePath(env)), 'pane.json');
+    return writing || existsSync(path) ? { ...env, HJS_CODEX_HUD_THEME: path } : env;
 }
 
 export function loadTheme(env = process.env) {

@@ -1,15 +1,7 @@
-import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { setTimeout as pause } from 'node:timers/promises';
-import { renderHud } from './render.mjs';
 import { RolloutReader } from './rollout.mjs';
-import { environmentForProject, findSessionFile, gitForProject, memoryForHost, titleForSession, verifySessionFile } from './system.mjs';
-import { clearGraphics, supportsGraphics } from './terminal.mjs';
-import { loadTheme } from './theme.mjs';
-import { endControl, running } from './session-store.mjs';
-
-const HOME_CLEAR = '\x1b[H\x1b[2J';
-const RENDER_DELAY = 1800;
+import { environmentForProject, findSessionFile, titleForSession, verifySessionFile } from './system.mjs';
+import { gitForProject, memoryForHost } from './host.mjs';
+import { watchPane } from './pane.mjs';
 
 class HostData {
     config = {};
@@ -48,67 +40,27 @@ class HostData {
     }
 }
 
-export function renderPane(data, { theme, graphics, ansi, now } = {}) {
-    const columns = Math.max(12, process.stdout.columns || 100);
-    const height = Math.max(1, process.stdout.rows || 12);
-    return HOME_CLEAR + renderHud(data, { theme, columns, rows: height, graphics, ansi, now });
-}
-
-export async function watch(control, { useAlternateScreen = false } = {}) {
-    if (!process.stdout.isTTY) throw new Error('实时 HUD 需要终端。可用 render 输出单次状态。');
-    const env = { ...process.env };
-    if (control.graphics !== undefined) env.HJS_CODEX_HUD_GRAPHICS = control.graphics;
-    if (control.noColor !== undefined) env.NO_COLOR = control.noColor;
-    if (control.xdgConfigHome) env.XDG_CONFIG_HOME = control.xdgConfigHome;
-    if (control.theme) env.HJS_CODEX_HUD_THEME = control.theme;
-    let theme = loadTheme(env);
-    const graphics = supportsGraphics(env);
-    const ansi = env.NO_COLOR === undefined;
+export function watch(control, options) {
     const probes = new HostData();
-    let stop = false;
-    let previous;
     let sessionFile;
     let reader;
-    const interrupt = () => { stop = true; };
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, interrupt);
-    process.stdout.write((useAlternateScreen ? '\x1b[?1049h' : '') + '\x1b[?25l');
-    try {
-        while (!stop && running(control.owner) && running(control.pid) && (!control.file || existsSync(control.file))) {
-            let frame = HOME_CLEAR + '等待 Codex 会话…';
+    return watchPane(control, async () => {
+        const detected = control.sessionId
+            ? sessionFile ?? verifySessionFile(control.transcript, control.home, control.sessionId)
+                ?? await findSessionFile(control.pid, control.home, control.sessionId)
+            : await findSessionFile(control.pid, control.home);
+        if (detected && sessionFile !== detected) {
+            sessionFile = detected;
+            reader = new RolloutReader(sessionFile);
+        }
+        if (reader) {
             try {
-                theme = loadTheme(env);
-            } catch {
-                // Keep the last usable theme while a configuration file is being edited.
+                return await probes.read(reader.read(), control);
+            } catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+                reader = undefined;
+                sessionFile = undefined;
             }
-            const detected = control.sessionId
-                ? sessionFile ?? verifySessionFile(control.transcript, control.home, control.sessionId)
-                    ?? await findSessionFile(control.pid, control.home, control.sessionId)
-                : await findSessionFile(control.pid, control.home);
-            if (detected && sessionFile !== detected) {
-                sessionFile = detected;
-                reader = new RolloutReader(sessionFile);
-            }
-            if (reader) {
-                try {
-                    const data = await probes.read(reader.read(), control);
-                    frame = renderPane(data, { theme, graphics, ansi });
-                } catch (error) {
-                    if (error.code !== 'ENOENT') throw error;
-                    reader = undefined;
-                    sessionFile = undefined;
-                }
-            }
-            if (frame !== previous) {
-                process.stdout.write(frame);
-                previous = frame;
-            }
-            await pause(RENDER_DELAY);
         }
-    } finally {
-        if (control.sessionId && control.file && !running(control.owner)) {
-            await endControl(dirname(control.file)).catch(() => {});
-        }
-        for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.off(signal, interrupt);
-        process.stdout.write((graphics ? clearGraphics() : '') + '\x1b[?25h' + (useAlternateScreen ? '\x1b[?1049l' : '\n'));
-    }
+    }, { host: 'Codex', ...options });
 }

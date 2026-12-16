@@ -3,6 +3,11 @@ name: 发布到 npm
 on:
   workflow_dispatch:
     inputs:
+      agent:
+        description: 选择单独发布到 npm 的安装包
+        type: choice
+        options: [codex, antigravity]
+        required: true
       tag:
         description: 已验证的 GitHub Release 标签，例如 v0.1.1-hubery
         required: true
@@ -29,6 +34,7 @@ jobs:
       - name: 核对 GitHub Release 并发布同一个安装包
         env:
           GH_TOKEN: ${{ github.token }}
+          AGENT: ${{ inputs.agent }}
           RELEASE_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
@@ -41,11 +47,14 @@ jobs:
             exit 1
           fi
           version="${BASH_REMATCH[1]}"
-          asset="hjs-codex-hud-${version}.tgz"
+          [[ "$AGENT" = codex || "$AGENT" = antigravity ]] || exit 1
+          asset="hjs-$AGENT-hud-${version}.tgz"
           release_dir=$(mktemp -d)
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern "$asset" --pattern SHA256SUMS.txt --dir "$release_dir"
           cd "$release_dir"
-          sha256sum --strict -c SHA256SUMS.txt
+          awk -v file="$asset" '$2 == file' SHA256SUMS.txt > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum --strict -c selected.sha256
           npm install -g npm@11.20.0
           npm publish "./$asset" --access public --registry https://registry.npmjs.org/

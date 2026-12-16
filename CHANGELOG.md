@@ -2,6 +2,8 @@
 
 ## 尚未发布
 
+- 同仓分别生成 Codex 和 Antigravity 安装包。支持 Codex 实验性内嵌状态栏、Ghostty 的 Antigravity 内嵌图形、可选独立窗格及独立窗格主题。
+
 - HJS Agent HUD 增加 Antigravity CLI 多行状态栏。Codex 会话日志和 Antigravity 状态栏输入分开解析，共用主题、布局和终端渲染。包名和命令保持不变。
 
 - 2026-12-04 GitHub Actions 使用 Linux 托管运行器打包纯 JavaScript，并试跑安装包内的程序。安装包继续限定 macOS，版本标签仍自动触发构建和发布。

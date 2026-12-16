@@ -26,19 +26,3 @@ export function demoSession() {
         },
     };
 }
-
-// Sample follows the statusLine protocol. The CLI adapter handles previews and live input alike.
-export function demoAntigravity() {
-    return {
-        model: { display_name: 'Gemini', effort: 'high' },
-        conversation_title: '核对新版本的发布清单',
-        cwd: '/example/atlas', plan_tier: 'Pro', cycle_mode: 'plan',
-        context_window: { used_percentage: 31, total_input_tokens: 12800, total_output_tokens: 3400 },
-        agent_state: 'tool_use', sandbox: { enabled: true }, task_count: 2,
-        subagents: [{ status: 'running' }], artifact_count: 3,
-        quota: {
-            'gemini-5h': { remaining_fraction: 0.75, reset_in_seconds: 5400 },
-            'gemini-weekly': { remaining_fraction: 0.90, reset_in_seconds: 172800 },
-        },
-    };
-}

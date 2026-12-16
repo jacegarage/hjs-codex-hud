@@ -4,7 +4,8 @@ import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { closeHudPane, openHudPane } from './launcher.mjs';
 import { clearPreviousHookSessions, endControl, hookDirectory, running, writeControl } from './session-store.mjs';
-import { cmuxExecutable, codexHome, executable } from './system.mjs';
+import { cmuxExecutable, executable } from './host.mjs';
+import { codexHome } from './system.mjs';
 
 const exec = promisify(execFile);
 const NON_INTERACTIVE = /^(?:exec|e|app-server|exec-server|review|remote-control)(?:\s|$)/;

@@ -112,19 +112,7 @@ function statusPart(value, label, theme) {
     return [run(label + value, theme.label)];
 }
 
-function fit(text, width) {
-    if (width <= 0) return '';
-    if (textWidth(text) <= width) return text;
-    let result = '';
-    for (const [cell, size] of terminalCells(text)) {
-        if (size >= width) break;
-        result += cell;
-        width -= size;
-    }
-    return result + '…';
-}
-
-export function buildRows(session, { columns, theme, now = new Date(), embedded = false }) {
+export function buildRows(session, { columns, theme, now = new Date() }) {
     const { git, memory, config = {} } = session;
     const barWidth = columns >= 100 ? 10 : columns >= 60 ? 6 : 4;
     const separator = run(' │ ', theme.label);
@@ -138,7 +126,7 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
 
     const effort = session.effort ? ' ' + safeText(session.effort) : '';
     const name = (safeText(session.model) || safeText(session.host) || 'Agent') + effort;
-    const model = [run('[' + (embedded ? fit(name, columns - 2) : name) + ']', theme.model, true)];
+    const model = [run('[' + name + ']', theme.model, true)];
     const project = safeText(session.cwd).replace(/\/+$/, '').split('/').pop();
     const projectGit = project ? [run(project, theme.project)] : [];
     if (git?.branch) {
@@ -150,18 +138,7 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
         );
     }
     const heading = [model, projectGit];
-    let title = safeText(session.title).trim();
-    if (embedded) {
-        // Keep the input area usable even with a long title or generated branch name.
-        const room = columns - widthOf(model) - separator.width;
-        const projectWidth = Math.min(columns, Math.max(16, room));
-        if (widthOf(projectGit) > projectWidth) {
-            const short = fit(projectGit.map(r => r.text).join(''), projectWidth);
-            projectGit.splice(0, projectGit.length, run(short, theme.project));
-        }
-        const free = room - widthOf(projectGit) - separator.width;
-        title = free >= 10 ? fit(title, free) : '';
-    }
+    const title = safeText(session.title).trim();
     if (title) {
         const titled = [...heading, [run(title, theme.project)]];
         const inline = wrapRow(titled, columns, separator);
@@ -176,7 +153,7 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
     }
 
     const status = [
-        statusPart(embedded ? fit(safeText(session.turn), columns) : session.turn, '', theme),
+        statusPart(session.turn, '', theme),
         statusPart(session.approval, '审批 ', theme),
         statusPart(session.sandbox, '沙箱 ', theme),
         statusPart(session.reviewer, '', theme),
@@ -185,7 +162,7 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
     add(
         statusRuns,
         session.started ? [run('⏱️ ', theme.label), run(elapsed(now - session.started), theme.gitBranch)] : [],
-        session.planLabel ? [run(embedded ? fit(session.planLabel, columns) : session.planLabel, theme.project)] : [],
+        session.planLabel ? [run(session.planLabel, theme.project)] : [],
     );
 
     const usageColor = value => value >= 90 ? theme.critical : value >= 75 ? theme.usageWarning : theme.usage;
@@ -198,22 +175,18 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
     const quotas = [[300, '5 小时额度'], [10080, '周额度']].map(([minutes, label]) => {
         const quota = session.windows?.get(minutes);
         if (!quota) return [];
-        const reset = !quota.reset ? '' : embedded && columns < 110
-            ? ' ↻' + elapsed(quota.reset - now) : '（重置 ' + dateTime(quota.reset) + '）';
+        const reset = quota.reset ? '（重置 ' + dateTime(quota.reset) + '）' : '';
         return progress(label, quota.used, usageColor(quota.used), barWidth, reset);
     });
     add(progress('上下文', session.context, contextColor, barWidth), ...quotas);
 
     if (Number.isFinite(session.cacheHit)) add(field('缓存命中', session.cacheHit.toFixed(1) + '%', theme.context));
 
-    const resourceRows = [];
     if (memory && Number.isFinite(memory.percent)) {
         const [percent, color] = [memory.percent, usageColor(memory.percent)];
-        resourceRows.push([run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color, theme.barStyle),
+        add([run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color, theme.barStyle),
             run(' ' + percent + '% (' + formatBytes(memory.used) + '/' + formatBytes(memory.total) + ')', color)]);
     }
-
-    if (!embedded) add(...resourceRows);
 
     add(...[[config.instructions, 'AGENTS.md'], [config.mcp, 'MCP'], [config.hooks, '钩子']]
         .filter(([count]) => Number.isFinite(count) && count > 0)
@@ -246,11 +219,9 @@ export function buildRows(session, { columns, theme, now = new Date(), embedded 
         ];
         const groups = entries.filter(([, value]) => Number.isFinite(value))
             .map(([label, value, color]) => field(label, formatNumber(value), color));
-        if (embedded) resourceRows.push(...groups);
-        else add(...groups);
+        add(...groups);
     }
 
-    if (embedded) add(...resourceRows);
     if (session.compactions > 0) add(field('压缩次数', String(session.compactions)));
     return rows;
 }

@@ -1,14 +1,14 @@
 import { execFile, spawn } from 'node:child_process';
-import { realpath, rm } from 'node:fs/promises';
+import { realpath, rm, mkdtemp } from 'node:fs/promises';
 import { constants } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
-import { cmuxExecutable, codexHome, executable } from './system.mjs';
+import { cmuxExecutable } from './host.mjs';
 import { newControlDirectory, writeControl } from './session-store.mjs';
 
 const exec = promisify(execFile);
-const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
+export const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 
 async function cmux(file, args) {
     const { stdout } = await exec(file, args, {
@@ -60,17 +60,12 @@ function childStatus(child) {
     });
 }
 
-export async function launch(entry, args) {
-    const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = process.env;
-    if (!process.stdin.isTTY) throw new Error('启动交互式 Codex 需要终端。');
-    const automatic = Boolean(workspace && source && process.env.HJS_CODEX_HUD_NO_SPLIT !== '1');
-    const [cmuxBin, codex] = await Promise.all([
-        automatic ? cmuxExecutable() : undefined, executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'),
-    ]);
-    if (!codex) throw new Error('没有找到 codex，请运行 cxhud doctor 检查。');
-
+export async function launch(entry, { binary, env, argsFor, metadata = {}, split, isolated = false }) {
+    const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = env;
+    const cmuxBin = workspace && source && split ? await cmuxExecutable(env) : undefined;
+    if (isolated && !cmuxBin) throw new Error('独立窗格需要在 cmux 内启动。内嵌模式请用 agy。');
     const cwd = await realpath(process.cwd());
-    const directory = await newControlDirectory();
+    const directory = isolated ? await mkdtemp('/tmp/hjs-aghud-') : await newControlDirectory();
     const control = join(directory, 'session.json');
     let surface;
     let child;
@@ -83,8 +78,7 @@ export async function launch(entry, args) {
             surface = pane.surface;
             resizePromise = pane.resized;
         }
-        const env = { ...process.env, CODEX_HOME: codexHome(), HJS_CODEX_HUD_LAUNCHER: '1' };
-        child = spawn(codex, ['--no-daemon', ...args], { stdio: 'inherit', env });
+        child = spawn(binary, argsFor(surface ? directory : undefined), { stdio: 'inherit', env });
         const status = childStatus(child);
         // The status may settle before the private control file is published.
         status.catch(() => {});
@@ -96,7 +90,7 @@ export async function launch(entry, args) {
         process.on('SIGTERM', relay);
         process.on('SIGHUP', relay);
         await writeControl(control, {
-            pid: child.pid, owner: process.pid, home: env.CODEX_HOME, codex, cwd,
+            pid: child.pid, owner: process.pid, cwd, ...metadata,
             theme: process.env.HJS_CODEX_HUD_THEME && resolve(process.env.HJS_CODEX_HUD_THEME),
             xdgConfigHome: process.env.XDG_CONFIG_HOME && resolve(process.env.XDG_CONFIG_HOME),
             graphics: process.env.HJS_CODEX_HUD_GRAPHICS,

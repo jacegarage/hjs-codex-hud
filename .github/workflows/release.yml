@@ -46,27 +46,16 @@ jobs:
           fi
           export npm_config_cache="$RUNNER_TEMP/hud-npm-cache"
           npm test
-          mkdir "$RUNNER_TEMP/hud-release"
-          npm pack --pack-destination "$RUNNER_TEMP/hud-release"
-          asset="hjs-codex-hud-${version}.tgz"
-          cd "$RUNNER_TEMP/hud-release"
-          shasum -a 256 "$asset" > SHA256SUMS.txt
-          shasum -a 256 -c SHA256SUMS.txt
-          mkdir "$RUNNER_TEMP/hud-check"
-          tar -xzf "$asset" -C "$RUNNER_TEMP/hud-check"
-          entry="$RUNNER_TEMP/hud-check/package/bin/cxhud.mjs"
-          test "$("$entry" --version)" = "$version"
-          "$entry" preview --plain --columns 120
-          "$entry" antigravity --demo --plain --columns 120
-          printf 'asset=%s\nversion=%s\n' "$asset" "$version" >> "$GITHUB_OUTPUT"
+          node scripts/pack.mjs all "$RUNNER_TEMP/hud-release"
+          bash scripts/verify-packages.sh "$RUNNER_TEMP/hud-release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: 发布 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          ASSET: ${{ steps.package.outputs.asset }}
           VERSION: ${{ steps.package.outputs.version }}
         shell: bash
         run: |
           sed -n "/^## ${VERSION}\$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/hud-release-notes.md"
-          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/$ASSET" \
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/hjs-codex-hud-$VERSION.tgz" "$RUNNER_TEMP/hud-release/hjs-antigravity-hud-$VERSION.tgz" \
             "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
             --title "HJS Agent HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"

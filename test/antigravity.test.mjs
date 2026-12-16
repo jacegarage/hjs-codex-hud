@@ -4,18 +4,19 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { antigravitySession, readStatus } from '../src/antigravity.mjs';
-import { demoAntigravity, demoSession } from '../src/demo.mjs';
+import { demoAntigravity } from '../src/antigravity.mjs';
 import { renderHud } from '../src/render.mjs';
 import { textWidth } from '../src/terminal.mjs';
 import { E4B } from '../src/theme.mjs';
 
-const { now } = demoSession();
-const entry = fileURLToPath(new URL('../bin/cxhud.mjs', import.meta.url));
+const now = new Date(2026, 0, 7, 12, 25);
+const entry = fileURLToPath(new URL('../bin/aghud.mjs', import.meta.url));
 function cli(args, input = '', extra = {}) {
     const env = { ...process.env, ...extra };
     delete env.HJS_CODEX_HUD_THEME;
+    env.XDG_CONFIG_HOME = fileURLToPath(new URL('./fixtures/empty', import.meta.url));
     if (!Object.hasOwn(extra, 'NO_COLOR')) delete env.NO_COLOR;
-    const r = spawnSync(process.execPath, [entry, 'antigravity', ...args], { input, env, encoding: 'utf8', timeout: 5000 });
+    const r = spawnSync(process.execPath, [entry, ...args], { input, env, encoding: 'utf8', timeout: 5000 });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stderr, '');
     return r.stdout;
@@ -55,12 +56,12 @@ test('embedded output respects width and does not own or clear the screen', () =
     }
 });
 
-test('command uses shared theme, optional color and four rows at normal sizes', () => {
-    const colored = cli(['--demo', '--columns', '120']);
+test('command uses shared theme, optional color and five rows at normal sizes', () => {
+    const colored = cli(['preview', '--columns', '120']);
     assert.match(colored, /\x1b\[/);
-    const plain = cli(['--demo', '--columns', '120', '--plain']);
+    const plain = cli(['preview', '--columns', '120', '--plain']);
     assert.equal(colored.replace(/\x1b\[[0-9;]*m/g, ''), plain);
-    assert.equal(plain.trim().split('\n').length, 4);
+    assert.equal(plain.trim().split('\n').length, 5);
     assert.match(plain, /Token 16.2k/);
     assert.doesNotMatch(plain, /\x1b|ChatGPT/);
 });
@@ -68,13 +69,13 @@ test('command uses shared theme, optional color and four rows at normal sizes', 
 test('CLI input never echoes private fields, control sequences or fake counters', () => {
     const raw = JSON.stringify({ email: 'secret', transcript_path: 'secret', conversation_title: '\n\x1b[2J',
         sandbox: { enabled: false }, terminal_width: 44, tool_confirmation_pending: true, agent_state: 'idle' });
-    const s = cli([], raw, { NO_COLOR: '1' });
+    const s = cli(['status'], raw, { NO_COLOR: '1' });
     assert.match(s, /待确认 · 待命 · 沙箱 关/);
     assert.doesNotMatch(s, /secret|\x1b|上下文|额度|Token|Codex/);
     assert.ok(s.split('\n').every(line => textWidth(line) <= 44));
 });
 
 test('malformed and oversized messages fail closed without dumping input', async () => {
-    for (const raw of ['{"secret":', 'null', '[]']) assert.equal(cli([], raw), '[Antigravity] HUD 暂不可用\n');
+    for (const raw of ['{"secret":', 'null', '[]']) assert.equal(cli(['status'], raw), '[Antigravity] HUD 暂不可用\n');
     await assert.rejects(readStatus(Readable.from([Buffer.alloc(1024 * 1024), 'x'])), /过大/);
 });

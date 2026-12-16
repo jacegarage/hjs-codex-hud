@@ -44,12 +44,19 @@ export function textWidth(text) {
     return total;
 }
 
+export function meterText(run) {
+    // A shade character can collapse to a solid tint in terminal UIs.
+    // Braille dots keep style A's staggered pattern on the ANSI path.
+    return run.meter === 'a' ? run.text.replaceAll('░', '⢕') : run.text;
+}
+
 function visibleRun(run, ansi) {
     if (!ansi || !run.color && !run.bold) return run.text;
+    const text = meterText(run);
     const commands = [];
     if (run.bold) commands.push('1');
     if (run.color) commands.push('38;2;' + rgb(run.color).join(';'));
-    return `${ESC}[${commands.join(';')}m${run.text}${ESC}[0m`;
+    return `${ESC}[${commands.join(';')}m${text}${ESC}[0m`;
 }
 
 function kitty(keys, data = '') {
@@ -167,7 +174,7 @@ export function supportsGraphics(env = process.env, stdout = process.stdout) {
         && env.NO_COLOR === undefined && env.HJS_CODEX_HUD_GRAPHICS !== '0';
 }
 
-export function paint(lines, { theme, columns, rows, graphics = false, ansi = true }) {
+export function paint(lines, { theme, columns, rows, graphics = false, inlineImages = false, ansi = true }) {
     const rasters = [];
     let imageId = 1;
     const text = lines.map((line, y) => {
@@ -176,11 +183,12 @@ export function paint(lines, { theme, columns, rows, graphics = false, ansi = tr
             const width = run.width ?? textWidth(run.text);
             const id = IMAGE_IDS[imageId];
             let output = visibleRun(run, ansi);
-            if (graphics && run.meter && id && y < rows && x + width <= columns) {
+            if ((graphics && y < rows || inlineImages) && run.meter && id && x + width <= columns) {
                 const renderMeter = run.meter === 'a' ? blockImage : capsuleImage;
-                rasters.push(`${ESC}[${y + 1};${x + 1}H` + renderMeter(run.text, run.color, id));
+                const raster = renderMeter(run.text, run.color, id);
+                if (!inlineImages) rasters.push(`${ESC}[${y + 1};${x + 1}H` + raster);
                 imageId += 1;
-                output = ' '.repeat(width);
+                output = (inlineImages ? raster : '') + ' '.repeat(width);
             }
             x += width;
             return output;
