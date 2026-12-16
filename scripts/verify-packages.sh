@@ -11,15 +11,25 @@ for pair in codex:cxhud antigravity:aghud; do
   id=${pair%:*}
   cmd=${pair#*:}
   prefix="$temp/$id"
-  npm install --offline --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund --os=darwin "$out/hjs-$id-hud-$version.tgz"
-  entry="$prefix/bin/$cmd"
-  node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig) process.exit(1)' "$prefix/lib/node_modules/hjs-$id-hud/package.json"
+  archive="$out/hjs-$id-hud-$version.tgz"
+  if [[ "${2:-}" = --extract ]]; then
+    # Linux runners cannot install Darwin-only packages. Run the actual archived binaries.
+    mkdir -p "$prefix"
+    tar -xzf "$archive" -C "$prefix"
+    root="$prefix/package"
+    entry="$root/bin/$cmd.mjs"
+  else
+    npm install --offline --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund "$archive"
+    root="$prefix/lib/node_modules/hjs-$id-hud"
+    entry="$prefix/bin/$cmd"
+  fi
+  node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig || p.bin[process.argv[2]] !== "bin/" + process.argv[2] + ".mjs" || p.os.join() !== "darwin") process.exit(1)' "$root/package.json" "$cmd"
   test "$("$entry" --version)" = "$version"
   "$entry" preview --plain --columns 120
   "$entry" theme list > "$temp/themes-$id"
   test "$(wc -l < "$temp/themes-$id")" -eq 20
-  test "$(ls -1 "$prefix/bin" | wc -l)" -eq 1
-  src="$prefix/lib/node_modules/hjs-$id-hud/src"
+  test "$(ls -1 "$root/bin" | wc -l)" -eq 1
+  src="$root/src"
   if [[ "$id" = antigravity ]]; then
     test ! -e "$src/rollout.mjs" && test ! -e "$src/codex-footer.mjs" || exit 1
     "$entry" install

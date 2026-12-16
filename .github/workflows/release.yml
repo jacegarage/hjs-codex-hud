@@ -49,7 +49,7 @@ jobs:
           export npm_config_cache="$RUNNER_TEMP/hud-npm-cache"
           npm test
           node scripts/pack.mjs all "$RUNNER_TEMP/hud-release"
-          bash scripts/verify-packages.sh "$RUNNER_TEMP/hud-release"
+          bash scripts/verify-packages.sh "$RUNNER_TEMP/hud-release" --extract
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: 发布 GitHub Release
         env:

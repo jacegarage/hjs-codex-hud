@@ -1,6 +1,6 @@
 {
   "name": "hjs-agent-hud",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "HJS Agent HUD for Codex CLI and Antigravity CLI on macOS",
   "type": "module",
   "license": "MIT",

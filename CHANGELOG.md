@@ -1,6 +1,12 @@
 # 更新记录
 
-## 0.4.0
+## 0.4.1
+
+- HJS Agent HUD 首次同时提供 Codex 和 Antigravity 两个独立安装包，共用主题和渲染。默认内嵌，按需切换 cmux 窗格。
+- 只使用 GitHub Release 的完整 tgz 地址或已下载的本地路径安装，详见 [安装指南](https://github.com/jacegarage/hjs-codex-hud/blob/v0.4.1-hubery/README.md)。Antigravity 安装后执行 `aghud install`。
+- 修复 Linux 构建机无法安装 macOS 包的问题。Linux 解包后直接验收两个入口，macOS 验证从本地文件离线安装。
+
+## 0.4.0（构建未发布）
 
 - 仅通过 GitHub Release 发布安装包。用 README 的完整 tgz 地址或本地文件路径安装。删除未使用的注册表发布工作流。
 - Codex 的三行内嵌状态栏优先展示模型、运行状态和用量，空间允许时补充服务商、费用及 Token 信息。
