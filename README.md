@@ -30,14 +30,27 @@
 
 ## 安装
 
-本节介绍开发版。已发布的 0.3.2 仅含 Codex 窗格功能。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+0.4.0 的两个包均从 GitHub Releases 分发。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-codex-hud-<版本>.tgz` | `cxhud` 或 `cxhud inline` | `cxhud pane` |
-| `hjs-antigravity-hud-<版本>.tgz` | 运行一次 `aghud install`，再启动 `agy` | `aghud pane` |
+| `hjs-codex-hud-0.4.0.tgz` | `cxhud` 或 `cxhud inline` | `cxhud pane` |
+| `hjs-antigravity-hud-0.4.0.tgz` | 运行一次 `aghud install`，再启动 `agy` | `aghud pane` |
 
-下载需要的包，使用同一 Release 的 SHA256SUMS.txt 核对该文件的摘要，执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
+任选一个入口安装，两个包也可同时使用。
+
+```sh
+# Codex
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.0-hubery/hjs-codex-hud-0.4.0.tgz
+cxhud inline
+
+# Antigravity
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.0-hubery/hjs-antigravity-hud-0.4.0.tgz
+aghud install
+agy
+```
+
+也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.0-hubery/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 
@@ -79,24 +92,14 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 
 如果 Homebrew 已经装好了包并报告链接冲突，可以直接执行第二条。把 `theme list` 换成想运行的子命令即可。
 
-### GitHub 安装包
-
-如果已经有 Node.js 22 或更新版本，可以直接安装发行包。解压、校验文件和版本说明见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。
-
-```sh
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.3.2-hubery/hjs-codex-hud-0.3.2.tgz
-```
-
-## 使用
-
-### 启动方式对照
+## 启动方式对照
 
 下表仅比较 Codex 独立窗格的启动方式。
 
 | 项目 | Homebrew 终端入口 | Codex 插件入口 |
 | --- | --- | --- |
 | 装完后得到什么 | Shell 中可运行的 `cxhud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
-| 启用方式 | 公开版 0.3.2 用 `cxhud`，新版独立模式用 `cxhud pane` | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
+| 启用方式 | 旧版 0.3.2 用 `cxhud`，新版独立模式用 `cxhud pane` | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
 | 何时连接 HUD | 启动器打开窗口或登记会话。Codex 会话日志就绪后开始显示实时数据 | 由 `SessionStart` 绑定当前会话。新会话通常在首次交互时连接 |
 | cmux 中如何显示 | 启动器自动分屏 | 已信任的会话钩子自动分屏 |
 | 普通终端如何显示 | 另开一个 shell，在同一目录运行 `cxhud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
@@ -108,7 +111,7 @@ npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.
 ### Homebrew 终端入口
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
-2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。公开版 0.3.2 请省略 pane。
+2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。
 3. cmux 会自动打开下方 HUD。其他终端请另开窗格、标签页或窗口，进入同一项目目录，再运行 `cxhud watch`。
 
 ### Codex 插件入口
@@ -176,7 +179,7 @@ npm run verify:packages
 # 只构建一种时用 npm run pack:hud -- codex 或 npm run pack:hud -- antigravity
 ```
 
-两个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在两个隔离前缀分别离线安装，检查入口、主题和启用与撤销。npm 发布工作流需要单独选择宿主。
+两个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在两个隔离前缀分别离线安装，检查入口、主题和启用与撤销。发布使用 GitHub Release，具体约定见 [AGENTS.md](AGENTS.md)。
 
 推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 

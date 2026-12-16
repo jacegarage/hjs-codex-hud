@@ -37,13 +37,13 @@ test('identical layout and colors, same four raster payloads without cursor move
 test('Codex status provider maps a single thread, limits lines and never echoes the snapshot', async () => {
     const { tools: [tool] } = await respond('tools/list');
     const uri = tool._meta['openai/ui'].entrypoints[0].resourceUri;
-    const payload = { thread: { id: 'secret-id', model: { display_name: 'model A' },
-        usage: { context: { used_percentage: 45 } }, agent: { state: 'ready' } },
+    const payload = { thread: { id: 'secret-id', model: { display_name: 'model A', provider: 'test-provider', service_tier_display_name: 'fast' },
+        usage: { context: { used_percentage: 45, used_tokens: 203 }, cost: { total_cost_usd: 0.23 } }, agent: { state: 'ready' } },
         account: { rate_limits: [{ limit_id: 'codex', primary_limit: { used_percent: 27, window_minutes: 300 } }] } };
     const tree = footerTree(footerData(payload), { ...E4B, barStyle: 'a' });
     assert.equal(tree.children.length, 3);
     const text = JSON.stringify(tree);
-    for (const key of ['model A', 'ready', '45%', '27%', '⢕']) assert.ok(text.includes(key));
+    for (const key of ['model A', 'ready', '45%', '27%', '⢕', 'fast', 'test-provider', '203 tokens', '$0.23']) assert.ok(text.includes(key));
     assert.ok(!text.includes('secret-id'));
     const lookup = async () => (await respond('resources/read', {
         uri, _meta: { 'com.openai/codex-statusline-state': payload },

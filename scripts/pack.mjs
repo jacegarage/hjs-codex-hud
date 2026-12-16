@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { version, type, license, repository, engines, os, publishConfig } =
+const { version, type, license, repository, engines, os } =
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const core = ['cli', 'host', 'launcher', 'layout', 'pane', 'render', 'session-store', 'terminal', 'theme'];
 const targets = {
@@ -26,7 +26,7 @@ for (const [id, { command, label, modules }] of Object.entries(targets)) {
         const entry = 'bin/' + command + '.mjs';
         const pkg = {
             name: 'hjs-' + id + '-hud', version, description: 'HJS Agent HUD for ' + label + ' CLI on macOS',
-            type, license, repository, bin: { [command]: entry }, engines, os, publishConfig,
+            type, license, repository, bin: { [command]: entry }, engines, os, private: true,
         };
         writeFileSync(join(stage, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
         const files = [entry, 'docs/index.html', 'LICENSE', 'README.md', 'CHANGELOG.md',

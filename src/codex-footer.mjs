@@ -5,7 +5,7 @@ import { buildRows } from './layout.mjs';
 import { loadTheme } from './theme.mjs';
 import { gitForProject, memoryForHost } from './host.mjs';
 import { version } from './cli.mjs';
-import { meterText, textWidth } from './terminal.mjs';
+import { meterText, safeText, textWidth } from './terminal.mjs';
 
 const uri = 'ui://hjs-agent-hud/footer';
 const tool = {
@@ -14,7 +14,7 @@ const tool = {
     _meta: { 'openai/ui': { entrypoints: [{ type: 'statusline', resourceUri: uri }] } },
 };
 const resource = { uri, name: 'HJS Agent HUD', mimeType: 'application/json' };
-const label = value => typeof value === 'string' ? value.slice(0, 160) : '';
+const label = value => typeof value === 'string' ? safeText(value).slice(0, 160) : '';
 
 export function footerData({ account, thread = {} }, now = new Date()) {
     const { model, usage, workspace, agent, approval, permissions } = thread;
@@ -30,7 +30,8 @@ export function footerData({ account, thread = {} }, now = new Date()) {
     const total = usage?.total;
     const input = total?.total_input_tokens, output = total?.output_tokens, cached = total?.cache_read_input_tokens;
     return {
-        host: 'Codex', model: label(model?.display_name) || label(model?.id), effort: label(model?.reasoning_level),
+        host: 'Codex', model: label(model?.display_name) || label(model?.id), effort: [label(model?.reasoning_level), label(model?.service_tier_display_name || model?.service_tier)].filter(Boolean).join(' '),
+        provider: label(model?.provider), cost: usage?.cost?.total_cost_usd, used: usage?.context?.used_tokens,
         cwd: label(workspace?.cwd), title: label(thread.name), turn: label(agent?.state),
         approval: label(approval?.policy), sandbox: label(permissions?.display_name),
         context: usage?.context?.used_percentage, windows,
@@ -47,12 +48,16 @@ export function footerTree(data, theme, columns = 105) {
     const [header] = rows({ model: data.model, host: 'Codex', effort: data.effort, cwd: data.cwd, git: data.git });
     const [, state = []] = rows({ turn: data.turn, approval: data.approval, sandbox: data.sandbox });
     const [, ...meters] = rows({ context: data.context, windows: data.windows });
-    const [, ...extra] = rows({ tokens: data.tokens, memory: data.memory });
+    const [, ...extra] = rows({ memory: data.memory, tokens: data.tokens });
+    const field = text => [{ text, color: theme.label }];
+    if (Number.isFinite(data.used)) extra.push(field('上下文 ' + data.used + ' tokens'));
+    if (Number.isFinite(data.cost) && data.cost >= 0) extra.push(field('估算 $' + data.cost.toFixed(2)));
+    if (data.provider) extra.push(field(data.provider));
     const usage = meters.shift() ?? [];
     const slots = [header, state, usage];
+    const width = row => row.reduce((n, r) => n + textWidth(r.text), 0);
     for (const extraRow of [...meters, ...extra]) {
         for (const target of [state, usage, header]) {
-            const width = row => row.reduce((n, r) => n + textWidth(r.text), 0);
             if (width(target) + (target.length ? 3 : 0) + width(extraRow) > columns) continue;
             if (target.length) target.push({ text: ' │ ', color: theme.label });
             target.push(...extraRow);

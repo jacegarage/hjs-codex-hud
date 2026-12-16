@@ -13,6 +13,7 @@ for pair in codex:cxhud antigravity:aghud; do
   prefix="$temp/$id"
   npm install --offline --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund --os=darwin "$out/hjs-$id-hud-$version.tgz"
   entry="$prefix/bin/$cmd"
+  node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig) process.exit(1)' "$prefix/lib/node_modules/hjs-$id-hud/package.json"
   test "$("$entry" --version)" = "$version"
   "$entry" preview --plain --columns 120
   "$entry" theme list > "$temp/themes-$id"
