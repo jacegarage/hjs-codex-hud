@@ -3,7 +3,7 @@
 import { createInterface } from 'node:readline';
 import { buildRows } from './layout.mjs';
 import { loadTheme } from './theme.mjs';
-import { gitForProject, memoryForHost } from './host.mjs';
+import { gitForSession, memoryForHost } from './host.mjs';
 import { version } from './cli.mjs';
 import { meterText, safeText, textWidth } from './terminal.mjs';
 
@@ -45,7 +45,8 @@ export function footerTree(data, theme, columns = 105) {
     // The CLI footer clips after three physical rows. Keep the model, activity
     // and usage ahead of auxiliary fields, filling spare space without wrapping.
     const rows = value => buildRows(value, { theme, columns });
-    const [header] = rows({ model: data.model, host: 'Codex', effort: data.effort, cwd: data.cwd, git: data.git });
+    const headings = rows({ model: data.model, host: 'Codex', effort: data.effort, cwd: data.cwd, git: data.git });
+    const header = headings.find(line => line.some(run => run.text.includes('git:('))) ?? headings[0];
     const [, state = []] = rows({ turn: data.turn, approval: data.approval, sandbox: data.sandbox });
     const [, ...meters] = rows({ context: data.context, windows: data.windows });
     const [, ...extra] = rows({ memory: data.memory, tokens: data.tokens });
@@ -89,9 +90,12 @@ export async function respond(method, params = {}) {
         case 'resources/templates/list': return { resourceTemplates: [] };
         case 'resources/read': {
             if (params.uri !== uri) break;
-            const data = footerData(params._meta?.['com.openai/codex-statusline-state'] ?? {});
+            const snapshot = params._meta?.['com.openai/codex-statusline-state'] ?? {};
+            const data = footerData(snapshot);
             [data.memory, data.git] = await Promise.all([
-                memoryForHost(), data.cwd === process.cwd() ? gitForProject(data.cwd) : undefined,
+                memoryForHost(), data.cwd ? gitForSession({
+                    cwd: process.cwd(), id: snapshot.thread?.id, treeHints: [{ path: data.cwd }],
+                }) : undefined,
             ]);
             const text = JSON.stringify(footerTree(data, loadTheme()));
             return { contents: [{ uri, mimeType: resource.mimeType, text }] };

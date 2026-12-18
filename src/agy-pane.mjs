@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { createConnection, createServer } from 'node:net';
 import { once } from 'node:events';
 import { dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { executable, gitForProject, memoryForHost } from './host.mjs';
+import { executable, gitForSession, terminalKey, memoryForHost } from './host.mjs';
 import { launch, quote } from './launcher.mjs';
 import { watchPane } from './pane.mjs';
 import { readStatus } from './antigravity.mjs';
@@ -12,8 +13,9 @@ export async function launchAgy(entry, args) {
     if (args.some(arg => /^--settings(?:=|$)/.test(arg))) throw new Error('独立窗格需要使用本次会话的 --settings。');
     const binary = await executable('agy');
     if (!binary) throw new Error('未找到 agy。');
+    const env = { ...process.env, HJS_HUD_SESSION: randomUUID() };
     return launch(entry, {
-        binary, env: process.env, split: true, isolated: true,
+        binary, env, split: true, isolated: true, metadata: { hudKey: terminalKey(env) },
         argsFor(directory) {
             const command = [process.execPath, entry, '_send', join(directory, 'hud.sock')].map(quote).join(' ');
             const statusLine = { command, type: 'command', enabled: true, stack_with_default: false };
@@ -67,9 +69,11 @@ export async function watchAgy(control) {
             if (!latest) return;
             if (Date.now() >= refresh) {
                 refresh = Date.now() + 3000;
-                [git, memory] = await Promise.all([gitForProject(control.cwd), memoryForHost()]);
+                [git, memory] = await Promise.all([gitForSession({
+                    cwd: control.cwd, key: control.hudKey, treeHints: [{ path: latest.cwd }],
+                }), memoryForHost()]);
             }
-            return { ...latest, git: latest.cwd === control.cwd ? git : undefined, memory };
+            return { ...latest, git, memory };
         }, { host: 'Antigravity', delay: 400 });
     } finally {
         server.close();

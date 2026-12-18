@@ -6,7 +6,7 @@ import { launch } from '../src/launcher.mjs';
 import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
 import { codexHome, titleForSession } from '../src/system.mjs';
-import { cmuxExecutable, executable, gitForProject, memoryForHost } from '../src/host.mjs';
+import { bindWorktree, cmuxExecutable, executable, gitForSession, memoryForHost } from '../src/host.mjs';
 import { clearGraphics, supportsGraphics } from '../src/terminal.mjs';
 import { loadTheme, paneEnvironment } from '../src/theme.mjs';
 import { parseArgs } from 'node:util';
@@ -26,6 +26,7 @@ const help = `HJS Agent HUD · cxhud ${version}
   cxhud preview --visual    在独立屏幕预览 E4b，按 Ctrl+C 退出
   cxhud render <日志>        从指定会话日志输出 HUD
   cxhud theme list|show|set|import  查看或设置主题
+  cxhud bind               在当前独立工作树内关联本会话
   cxhud doctor              检查安装及当前终端
   cxhud --version           显示版本
 
@@ -86,6 +87,7 @@ async function doctor() {
 async function main(args) {
     const [command, ...rest] = args;
     if (command === '--help' || command === '-h' || command === 'help') return console.log(help);
+    if (command === 'bind') return bindWorktree();
     if (command === '--version' || command === '-v') return console.log(version);
     if (command === '_footer') return serve();
     if (command === 'doctor') return doctor();
@@ -96,7 +98,7 @@ async function main(args) {
         if (positionals.length !== 1 || values.visual) throw new Error('用法：cxhud render <日志> [--plain] [--columns <列数>]。');
         const data = new RolloutReader(positionals[0]).read();
         const [title, git, memory] = await Promise.all([
-            titleForSession(codexHome(), data.id), gitForProject(data.cwd), memoryForHost(),
+            titleForSession(codexHome(), data.id), gitForSession(data), memoryForHost(),
         ]);
         return printRows({ ...data, title, git, memory }, loadTheme(), values);
     }

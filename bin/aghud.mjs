@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { antigravitySession, demoAntigravity, readStatus } from '../src/antigravity.mjs';
 import { renderHud } from '../src/render.mjs';
-import { gitForProject, memoryForHost } from '../src/host.mjs';
+import { bindWorktree, gitForSession, terminalKey, memoryForHost } from '../src/host.mjs';
 import { loadTheme } from '../src/theme.mjs';
 import { configureTheme, width, version } from '../src/cli.mjs';
 import { configureStatus } from '../src/status-config.mjs';
@@ -31,7 +31,9 @@ async function status(args, demo, socket) {
         } else {
             // Do not run a subprocess in an arbitrary directory sent on stdin.
             [data.git, data.memory] = await Promise.all([
-                input.vcs?.type === 'git' && data.cwd === process.cwd() ? gitForProject(data.cwd) : undefined,
+                input.vcs?.type === 'git' && data.cwd ? gitForSession({
+                    cwd: process.cwd(), key: terminalKey(), treeHints: [{ path: data.cwd }],
+                }) : undefined,
                 memoryForHost(),
             ]);
         }
@@ -49,10 +51,11 @@ async function status(args, demo, socket) {
 }
 
 async function main([command, ...args]) {
+    if (command === 'bind') return bindWorktree(process.cwd(), terminalKey() ?? null);
     if (command === '--version' || command === '-v') return console.log(version);
     if (!command || ['--help', '-h', 'help'].includes(command)) {
         return console.log('HJS Agent HUD · Antigravity CLI ' + version +
-            '\naghud preview [--plain] [--columns N]\naghud install | uninstall\naghud pane [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import');
+            '\naghud preview [--plain] [--columns N]\naghud bind\naghud install | uninstall\naghud pane [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import');
     }
     if (command === 'pane') return launchAgy(fileURLToPath(import.meta.url), args);
     if (command === '_watch' && args.length === 1) return watchAgy(await waitControl(args[0]));

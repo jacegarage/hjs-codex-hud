@@ -28,29 +28,37 @@
 
 标题可以随窗格宽度折行。文字模式保留状态、百分比和字符进度条。
 
+## Git 工作树
+
+分屏和内嵌都从同一份 Git 状态读取分支与文件计数。直接在工作树内启动，或宿主把当前目录切换到同仓库的工作树时，HUD 自动跟随。Codex 分屏还会读取结构化工具工作目录。仅在子进程里执行一次 cd，宿主可能仍报告启动目录。
+
+当宿主固定在原目录时，在当前会话的独立工作树内执行一次 `cxhud bind` 或 `aghud bind`。自动建树工具也可在建树后调用。Codex 使用 CODEX_THREAD_ID，Antigravity 使用 HJS_HUD_SESSION 或终端提供的 CMUX_SURFACE_ID、GHOSTTY_SURFACE_ID、TERM_SESSION_ID。内嵌模式没有终端标识时，可在启动前设置独有的 HJS_HUD_SESSION，确保子命令继承。每个会话在同一仓库只绑定一棵活动工作树。
+
+绑定仅在工作树专属 Git 目录创建以标识摘要命名的空文件。HUD 只接受同仓库仍登记的工作树。匹配不唯一时依据宿主目录，无法确定时沿用启动目录。回收工作树会一并移除标记，下次刷新恢复原目录当时检出的分支和改动数。
+
 ## 安装
 
-0.4.1 的两个包均从 GitHub Releases 分发。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+0.4.2 的两个包均从 GitHub Releases 分发。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-codex-hud-0.4.1.tgz` | `cxhud` 或 `cxhud inline` | `cxhud pane` |
-| `hjs-antigravity-hud-0.4.1.tgz` | 运行一次 `aghud install`，再启动 `agy` | `aghud pane` |
+| `hjs-codex-hud-0.4.2.tgz` | `cxhud` 或 `cxhud inline` | `cxhud pane` |
+| `hjs-antigravity-hud-0.4.2.tgz` | 运行一次 `aghud install`，再启动 `agy` | `aghud pane` |
 
 任选一个入口安装，两个包也可同时使用。
 
 ```sh
 # Codex
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.1-hubery/hjs-codex-hud-0.4.1.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.2-hubery/hjs-codex-hud-0.4.2.tgz
 cxhud inline
 
 # Antigravity
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.1-hubery/hjs-antigravity-hud-0.4.1.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.2-hubery/hjs-antigravity-hud-0.4.2.tgz
 aghud install
 agy
 ```
 
-也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.1-hubery/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
+也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.4.2-hubery/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 

@@ -1,6 +1,6 @@
 import { RolloutReader } from './rollout.mjs';
 import { environmentForProject, findSessionFile, titleForSession, verifySessionFile } from './system.mjs';
-import { gitForProject, memoryForHost } from './host.mjs';
+import { gitForSession, memoryForHost } from './host.mjs';
 import { watchPane } from './pane.mjs';
 
 class HostData {
@@ -18,6 +18,7 @@ class HostData {
             this.id = data.id;
             this.title = undefined;
             this.titleAt = 0;
+            this.gitAt = 0;
         }
         if (data.cwd && !this.pending && now >= (this.configAt ?? 0)) {
             const cwd = data.cwd;
@@ -30,7 +31,7 @@ class HostData {
         }
         if (now >= (this.gitAt ?? 0)) {
             this.gitAt = now + 5000;
-            this.git = await gitForProject(data.cwd);
+            this.git = await gitForSession(data);
         }
         if (now >= (this.titleAt ?? 0)) {
             this.titleAt = now + 5000;

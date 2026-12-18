@@ -73,6 +73,7 @@ class Session {
                 this.meta = event;
                 break;
             case 'turn_context':
+                if (event.cwd && event.cwd !== (this.context.cwd ?? this.meta.cwd)) this.treeHints = undefined;
                 this.context = event;
                 break;
             case 'compacted':
@@ -103,6 +104,9 @@ class Session {
                     this.pendingTools.clear();
                 }
                 break;
+            case 'exec_command_begin':
+                this.rememberTree(event.cwd);
+                break;
             case 'token_count':
                 if (event.info && typeof event.info === 'object') this.tokenInfo = event.info;
                 this.addLimits(event.rate_limits);
@@ -123,11 +127,21 @@ class Session {
         this.limits.set(scope, previous);
     }
 
+    // Keep only directory hints from this session. Git validates them before use.
+    rememberTree(path) {
+        if (typeof path !== 'string' || !path.startsWith('/') || /[\0\r\n]/.test(path)) return;
+        if (path === (this.context.cwd ?? this.meta.cwd)) return;
+        this.treeHints = [{ path }, ...(this.treeHints ?? []).filter(h => h.path !== path)].slice(0, 12);
+    }
+
     addResponse(event, stamp) {
         if (event.type === 'message' && event.role === 'assistant' && stamp) this.lastReply = stamp;
         if (typeof event.call_id !== 'string') return;
 
         if (['function_call', 'custom_tool_call'].includes(event.type) && typeof event.name === 'string') {
+            if (event.name === 'exec_command') {
+                this.rememberTree(jsonRecord(event.arguments)?.workdir);
+            }
             this.pendingTools.set(event.call_id, event.name);
             if (this.pendingTools.size > MAX_PENDING_TOOLS) this.pendingTools.delete(this.pendingTools.keys().next().value);
             if (event.name === 'update_plan') {
@@ -160,6 +174,7 @@ class Session {
             : undefined;
         return {
             id: this.meta.id,
+            treeHints: this.treeHints,
             cwd: this.context.cwd ?? this.meta.cwd,
             model,
             effort: this.context.effort ?? this.context.reasoning_effort,
