@@ -1,4 +1,5 @@
 // Antigravity CLI statusLine schema: https://antigravity.google/docs/cli/statusline/
+import { hudKey } from './host.mjs';
 import { safeText } from './terminal.mjs';
 
 const states = new Map([
@@ -36,25 +37,24 @@ export function antigravitySession(payload, now = new Date()) {
     const ctx = payload.context_window ?? {};
     const model = text(payload.model?.display_name) || text(payload.model?.id);
     const effort = text(payload.model?.effort);
-    const activity = [];
-    if (payload.tool_confirmation_pending) activity.push('待确认');
     const state = text(payload.agent_state);
-    activity.push(states.get(state) ?? state, modes.get(payload.cycle_mode) ?? text(payload.cycle_mode));
-    if (count(payload.task_count)) activity.push('后台 ' + payload.task_count);
-    if (Array.isArray(payload.subagents)) {
-        const n = payload.subagents.filter(item => item?.status === 'running').length;
-        if (n) activity.push('子代理 ' + n);
-    }
-    if (count(payload.pending_input_count)) activity.push('排队 ' + payload.pending_input_count);
-    if (count(payload.artifact_count)) activity.push('产物 ' + payload.artifact_count);
-    if (valid(payload.cost?.total_usd)) activity.push('估算 $' + payload.cost.total_usd.toFixed(2));
+    const positive = value => count(value) ? value : undefined;
     return {
         host: 'Antigravity', model,
+        // Keep the raw conversation identifier out of the pane socket.
+        id: hudKey(payload.conversation_id || payload.session_id),
         effort: model.toLowerCase().includes(effort.toLowerCase()) ? '' : effort,
         cwd: text(payload.workspace?.current_dir) || text(payload.cwd),
         title: text(payload.conversation_title),
         planLabel: text(payload.plan_tier),
-        turn: activity.filter(Boolean).join(' · '),
+        turn: states.get(state) ?? state,
+        mode: modes.get(payload.cycle_mode) ?? text(payload.cycle_mode),
+        confirmation: Boolean(payload.tool_confirmation_pending),
+        tasks: positive(payload.task_count), queued: positive(payload.pending_input_count),
+        artifacts: positive(payload.artifact_count),
+        subagents: Array.isArray(payload.subagents)
+            ? positive(payload.subagents.filter(item => item?.status === 'running').length) : undefined,
+        cost: valid(payload.cost?.total_usd) ? payload.cost.total_usd : undefined,
         sandbox: typeof payload.sandbox?.enabled === 'boolean' ? (payload.sandbox.enabled ? '开' : '关') : '',
         context: valid(ctx.used_percentage, 100) ? ctx.used_percentage :
             valid(ctx.remaining_percentage, 100) ? 100 - ctx.remaining_percentage : undefined,

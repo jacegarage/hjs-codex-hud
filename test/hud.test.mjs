@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
+import { toViewModel } from '../src/view-model.mjs';
 import { demoSession } from '../src/demo.mjs';
 import { buildRows } from '../src/layout.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
@@ -36,21 +37,21 @@ test('renders a clean first-run preview with the reference grouping', () => {
 
 test('wraps CJK and emoji titles without truncating or moving them below status', () => {
     const { data, now } = demoSession();
-    data.title = '这是一个必须全部显示的标题👩‍💻'.repeat(7);
+    data.session.title = '这是一个必须全部显示的标题👩‍💻'.repeat(7);
     for (const columns of [48, 64, 80, 120, 190]) {
         const layout = buildRows(data, { columns, theme: E4B, now });
         const lines = paint(layout, { theme: E4B, ansi: false }).split('\n');
         assert.ok(lines.every(line => textWidth(line) <= columns));
         const statusIndex = lines.findIndex(line => line.startsWith('idle'));
-        assert.ok(lines.slice(0, statusIndex).join('').includes(data.title));
+        assert.ok(lines.slice(0, statusIndex).join('').includes(data.session.title));
         assert.ok(lines.some(line => line.includes('41%')));
     }
 });
 
 test('terminal text cannot inject ANSI or start an extra output row', () => {
     const { data, now } = demoSession();
-    data.title = '安全\x1b[2J\n标题';
-    data.completedTools = [['action\x1b_Gbad', 4]];
+    data.session.title = '安全\x1b[2J\n标题';
+    data.activity.completedTools = [['action\x1b_Gbad', 4]];
     const output = paint(buildRows(data, { columns: 118, theme: E4B, now }), { theme: E4B, ansi: false });
     assert.doesNotMatch(output, /\x1b/);
     assert.match(output, /安全 \[2J 标题/);
@@ -122,7 +123,7 @@ test('rollout reading handles interleaved quotas, half-written records and trunc
     const first = reader.read();
     assert.equal(first.context, 32);
     assert.equal(first.plan, 'plus');
-    assert.equal(first.cacheHit, 80);
+    assert.equal(toViewModel(first).usage.cacheHit, 80);
     assert.equal(first.windows.get(10080).used, 41);
     assert.deepEqual(first.activeTools, ['read_file']);
     await appendFile(file, callOutput.slice(30) + event('turn_aborted', { turn_id: 'turn' }));

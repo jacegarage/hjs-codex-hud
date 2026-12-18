@@ -112,8 +112,14 @@ function statusPart(value, label, theme) {
     return [run(label + value, theme.label)];
 }
 
-export function buildRows(session, { columns, theme, now = new Date() }) {
-    const { git, memory, config = {} } = session;
+/**
+ * @param {import('./view-model.mjs').HudViewModel} vm
+ * @param {{columns: number, theme: object, now?: Date, compact?: boolean}} options
+ */
+export function buildRows(vm, { columns, theme, now = new Date(), compact = false }) {
+    const { agent, session, workspace, usage, activity, system } = vm;
+    const { memory, config } = system;
+    const { git } = workspace;
     const barWidth = columns >= 100 ? 10 : columns >= 60 ? 6 : 4;
     const separator = run(' │ ', theme.label);
     const dot = run(' · ', theme.label);
@@ -124,21 +130,21 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
         rows.push(...wrapRow(groups, columns, separator));
     }
 
-    const effort = session.effort ? ' ' + safeText(session.effort) : '';
-    const name = (safeText(session.model) || safeText(session.host) || 'Agent') + effort;
+    const effort = agent.effort ? ' ' + safeText(agent.effort) : '';
+    const name = (safeText(agent.model) || safeText(agent.name) || 'Agent') + effort;
     const model = [run('[' + name + ']', theme.model, true)];
-    const project = safeText(session.cwd).replace(/\/+$/, '').split('/').pop();
+    const project = safeText(workspace.project);
     const projectGit = project ? [run(project, theme.project)] : [];
     if (git?.branch) {
         const changes = ['!', '+', '-', '?'].filter(key => git.counts?.[key]).map(key => key + git.counts[key]);
         projectGit.push(
-            run(project ? ' git:(' : 'git:(', theme.git),
+            { ...run(project ? ' git:(' : 'git:(', theme.git), gitLabel: true },
             run([git.branch, ...changes].join(' '), theme.gitBranch),
             run(')', theme.git),
         );
     }
     const heading = [model, projectGit];
-    const title = safeText(session.title).trim();
+    const title = compact ? '' : safeText(session.title).trim();
     if (title) {
         const titled = [...heading, [run(title, theme.project)]];
         const inline = wrapRow(titled, columns, separator);
@@ -152,8 +158,17 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
         add(...heading);
     }
 
+    const headerEnd = rows.length;
+    const details = [
+        activity.confirmation && '待确认', session.status, activity.mode,
+        activity.tasks && '后台 ' + activity.tasks,
+        activity.subagents && '子代理 ' + activity.subagents,
+        activity.queued && '排队 ' + activity.queued,
+        activity.artifacts && '产物 ' + activity.artifacts,
+        !compact && Number.isFinite(usage.cost) && '估算 $' + usage.cost.toFixed(2),
+    ].filter(Boolean).join(' · ');
     const status = [
-        statusPart(session.turn, '', theme),
+        statusPart(details, '', theme),
         statusPart(session.approval, '审批 ', theme),
         statusPart(session.sandbox, '沙箱 ', theme),
         statusPart(session.reviewer, '', theme),
@@ -161,26 +176,28 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
     const statusRuns = status.flatMap((part, index) => index ? [dot, ...part] : part);
     add(
         statusRuns,
-        session.started ? [run('⏱️ ', theme.label), run(elapsed(now - session.started), theme.gitBranch)] : [],
-        session.planLabel ? [run(session.planLabel, theme.project)] : [],
+        session.startedAt ? [run('⏱️ ', theme.label), run(elapsed(now - session.startedAt), theme.gitBranch)] : [],
+        session.plan ? [run(session.plan, theme.project)] : [],
     );
 
+    const stateEnd = rows.length;
     const usageColor = value => value >= 90 ? theme.critical : value >= 75 ? theme.usageWarning : theme.usage;
     function progress(label, percent, color, width, suffix = '') {
         if (!Number.isFinite(percent)) return [];
         return [run(label + ' ', color), meter(percent, width, color, theme.barStyle), run(' ' + Math.round(percent) + '%' + suffix, color)];
     }
 
-    const contextColor = session.context >= 85 ? theme.critical : session.context >= 70 ? theme.warning : theme.context;
+    const contextColor = usage.context >= 85 ? theme.critical : usage.context >= 70 ? theme.warning : theme.context;
     const quotas = [[300, '5 小时额度'], [10080, '周额度']].map(([minutes, label]) => {
-        const quota = session.windows?.get(minutes);
+        const quota = usage.quotas?.get(minutes);
         if (!quota) return [];
         const reset = quota.reset ? '（重置 ' + dateTime(quota.reset) + '）' : '';
         return progress(label, quota.used, usageColor(quota.used), barWidth, reset);
     });
-    add(progress('上下文', session.context, contextColor, barWidth), ...quotas);
+    add(progress('上下文', usage.context, contextColor, barWidth), ...quotas);
 
-    if (Number.isFinite(session.cacheHit)) add(field('缓存命中', session.cacheHit.toFixed(1) + '%', theme.context));
+    const metersEnd = rows.length;
+    if (!compact && Number.isFinite(usage.cacheHit)) add(field('缓存命中', usage.cacheHit.toFixed(1) + '%', theme.context));
 
     if (memory && Number.isFinite(memory.percent)) {
         const [percent, color] = [memory.percent, usageColor(memory.percent)];
@@ -193,35 +210,55 @@ export function buildRows(session, { columns, theme, now = new Date() }) {
         .map(([count, name]) => [run(count, theme.gitBranch), run(' ' + name, theme.label)]));
 
     add(
-        ...(session.activeTools ?? []).map(name => [run('◐ ' + safeText(name), theme.label)]),
-        ...(session.completedTools ?? []).map(([name, count]) => [run('✓ ' + safeText(name) + ' ×' + count, theme.label)]),
+        ...activity.activeTools.map(name => [run('◐ ' + safeText(name), theme.label)]),
+        ...activity.completedTools.map(([name, count]) => [run('✓ ' + safeText(name) + ' ×' + count, theme.label)]),
     );
 
-    const steps = session.steps ?? [];
-    const currentStep = steps.find(step => step.status === 'in_progress');
-    if (steps.length) {
-        const done = steps.filter(step => step.status === 'completed').length;
-        add(field('待办', done + '/' + steps.length + (currentStep ? ' ' + safeText(currentStep.step) : ''), theme.context));
+    const progressInfo = activity.progress;
+    if (progressInfo) {
+        const { done, total, current } = progressInfo;
+        add(field('待办', done + '/' + total + (current ? ' ' + safeText(current) : ''), theme.context));
     }
 
     add(
-        session.started ? field('开始', session.started.getFullYear() + '-' + dateTime(session.started)) : [],
-        session.lastReply ? field('上次回复', elapsed(now - session.lastReply) + ' 前') : [],
+        session.startedAt ? field('开始', session.startedAt.getFullYear() + '-' + dateTime(session.startedAt)) : [],
+        session.lastReplyAt ? field('上次回复', elapsed(now - session.lastReplyAt) + ' 前') : [],
     );
 
-    const tokens = session.tokens;
+    const tokens = usage.tokens;
     if (tokens) {
         const entries = [
-            ['Token', tokens.total_tokens ?? ((tokens.input_tokens ?? 0) + (tokens.output_tokens ?? 0)), theme.project],
-            ['输入', tokens.input_tokens, theme.gitBranch],
-            ['缓存', tokens.cached_input_tokens, theme.gitBranch],
-            ['输出', tokens.output_tokens, theme.gitBranch],
+            ['Token', tokens.total, theme.project],
+            ['输入', tokens.input, theme.gitBranch],
+            ['缓存', tokens.cached, theme.gitBranch],
+            ['输出', tokens.output, theme.gitBranch],
         ];
         const groups = entries.filter(([, value]) => Number.isFinite(value))
             .map(([label, value, color]) => field(label, formatNumber(value), color));
         add(...groups);
     }
 
-    if (session.compactions > 0) add(field('压缩次数', String(session.compactions)));
-    return rows;
+    if (usage.compactions > 0) add(field('压缩次数', String(usage.compactions)));
+    if (!compact) return rows;
+
+    // A three-line surface keeps heading, state and usage first. Additional
+    // groups are admitted whole, only when they fit without another wrap.
+    const header = rows.slice(0, headerEnd).find(line => line.some(item => item.gitLabel))
+        ?? rows[0];
+    const state = stateEnd > headerEnd ? rows[headerEnd] : [];
+    const meterRows = rows.slice(stateEnd, metersEnd);
+    const primary = meterRows.shift() ?? [];
+    const extra = [...meterRows, ...rows.slice(metersEnd)];
+    if (Number.isFinite(usage.used)) extra.push([run('上下文 ' + usage.used + ' tokens', theme.label)]);
+    if (Number.isFinite(usage.cost)) extra.push([run('估算 $' + usage.cost.toFixed(2), theme.label)]);
+    if (agent.provider) extra.push([run(agent.provider, theme.label)]);
+    for (const group of extra) {
+        for (const line of [state, primary, header]) {
+            if (widthOf(line) + (line.length ? separator.width : 0) + widthOf(group) > columns) continue;
+            if (line.length) line.push(separator);
+            line.push(...group);
+            break;
+        }
+    }
+    return [header, state, primary].filter(line => line.length);
 }

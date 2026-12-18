@@ -189,8 +189,6 @@ class Session {
             plan,
             planLabel: plan ? 'ChatGPT ' + (Object.hasOwn(PLAN_NAMES, plan) ? PLAN_NAMES[plan] : plan) : undefined,
             context,
-            cacheHit: Number.isFinite(total?.input_tokens) && total.input_tokens > 0
-                ? 100 * Math.max(0, Math.min(1, (total.cached_input_tokens ?? 0) / total.input_tokens)) : undefined,
             tokens: total,
             activeTools: [...this.pendingTools.values()].slice(-2),
             completedTools: [...this.completedTools].sort((a, b) => b[1] - a[1]).slice(0, 4),

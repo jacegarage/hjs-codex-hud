@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { antigravitySession, readStatus } from '../src/antigravity.mjs';
 import { demoAntigravity } from '../src/antigravity.mjs';
+import { toViewModel } from '../src/view-model.mjs';
 import { renderHud } from '../src/render.mjs';
 import { textWidth } from '../src/terminal.mjs';
 import { E4B } from '../src/theme.mjs';
@@ -29,7 +30,8 @@ test('converts remaining quota into usage, with explicit reset units', () => {
     assert.equal(Math.round(data.windows.get(10080).used), 10);
     assert.equal(data.context, 31);
     assert.equal(data.planLabel, 'Pro');
-    assert.match(data.turn, /子代理 1/);
+    assert.equal(data.subagents, 1);
+    assert.match(renderHud(toViewModel(data), { columns: 100, theme: E4B, ansi: false }), /子代理 1/);
     assert.equal(data.tokens.input_tokens, 12800);
 });
 
@@ -48,9 +50,9 @@ test('unknown, disabled, invalid or expired quota is absent, zero is real', () =
 test('embedded output respects width and does not own or clear the screen', () => {
     const input = { ...demoAntigravity(), conversation_title: '🧑‍💻检查'.repeat(50), model: { id: '模型'.repeat(80) } };
     const data = antigravitySession(input, now);
-    data.git = { branch: '任务'.repeat(120) };
+    const vm = toViewModel(data, { git: { branch: '任务'.repeat(120) } });
     for (const columns of [12, 32, 60, 80, 100, 140]) {
-        const s = renderHud(data, { columns, theme: E4B, now, embedded: true, graphics: true, ansi: false });
+        const s = renderHud(vm, { columns, theme: E4B, now, embedded: true, graphics: true, ansi: false });
         assert.doesNotMatch(s, /\x1b|ChatGPT/);
         assert.ok(s.split('\n').every(line => textWidth(line) <= columns));
     }

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
+import { createHudReader } from '../src/view-model.mjs';
 import { demoSession } from '../src/demo.mjs';
 import { footerArgs, serve } from '../src/codex-footer.mjs';
 import { launch } from '../src/launcher.mjs';
 import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
 import { codexHome, titleForSession } from '../src/system.mjs';
-import { bindWorktree, cmuxExecutable, executable, gitForSession, memoryForHost } from '../src/host.mjs';
+import { bindWorktree, cmuxExecutable, executable } from '../src/host.mjs';
 import { clearGraphics, supportsGraphics } from '../src/terminal.mjs';
 import { loadTheme, paneEnvironment } from '../src/theme.mjs';
 import { parseArgs } from 'node:util';
@@ -97,10 +98,8 @@ async function main(args) {
         const { values, positionals } = opts(rest);
         if (positionals.length !== 1 || values.visual) throw new Error('用法：cxhud render <日志> [--plain] [--columns <列数>]。');
         const data = new RolloutReader(positionals[0]).read();
-        const [title, git, memory] = await Promise.all([
-            titleForSession(codexHome(), data.id), gitForSession(data), memoryForHost(),
-        ]);
-        return printRows({ ...data, title, git, memory }, loadTheme(), values);
+        const read = createHudReader({ title: id => titleForSession(codexHome(), id) });
+        return printRows(await read(data), loadTheme(), values);
     }
     if (command === 'watch') {
         if (rest.length > 1 || (rest.length && !/^[1-9]\d*$/.test(rest[0]))) {

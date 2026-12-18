@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {test} from 'node:test';
 
 import {fileURLToPath} from 'node:url';
+import {createHudReader} from '../src/view-model.mjs';
 import {gitForSession, hudKey, bindWorktree} from '../src/host.mjs';
 import {RolloutReader} from '../src/rollout.mjs';
 import {renderHud} from '../src/render.mjs';
@@ -33,10 +34,11 @@ test('分屏 HUD 按会话切换分支和变更，回收后恢复启动目录', 
     const add = (type, payload) => appendFileSync(log, JSON.stringify({type, payload}) + '\n');
     add('session_meta', {id:'one', cwd:repo});
     const reader = new RolloutReader(log);
+    let time = 0;
+    const read = createHudReader({clock: () => time});
     const frame = async () => {
-        const data = reader.read();
-        const git = await gitForSession(data);
-        return renderHud({...data, git}, {columns:110, theme:E4B, ansi:false}).split('\n')[0];
+        time += 6000;
+        return renderHud(await read(reader.read()), {columns:110, theme:E4B, ansi:false}).split('\n')[0];
     };
     const cli = (name, args, cwd, input, env) => execFileSync(process.execPath, [
         fileURLToPath(new URL('../bin/' + name + '.mjs', import.meta.url)), ...args,
@@ -58,9 +60,9 @@ test('分屏 HUD 按会话切换分支和变更，回收后恢复启动目录', 
     assert.match(await frame(), /git:\(feature\/a \?1\)/);
     assert.match(cx(), /feature\/a \?1/);
     assert.match(ag(), /git:\(feature\/b \+1\)/);
-    assert.deepEqual(await gitForSession({cwd:repo, key:hudKey('two')}), {branch:'feature/b', counts:{'+':1}});
+    assert.deepEqual(await gitForSession({cwd:repo, key:hudKey('two')}), {branch:'feature/b', counts:{'+':1}, worktree:b});
     assert.deepEqual(await gitForSession({cwd:repo, id:'unrelated'}), {branch:'display', counts:{'!':1}});
-    assert.deepEqual(await gitForSession({cwd:b}), {branch:'feature/b', counts:{'+':1}});
+    assert.deepEqual(await gitForSession({cwd:b}), {branch:'feature/b', counts:{'+':1}, worktree:b});
     git('worktree', 'remove', '--force', a);
     assert.match(await frame(), /git:\(display !1\)/);
     assert.match(cx(), /display !1/);

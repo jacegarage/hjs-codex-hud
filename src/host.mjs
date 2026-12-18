@@ -124,8 +124,9 @@ export async function gitForSession({ cwd, id, key = hudKey(id), treeHints = [] 
                 const tree = trees.find(t => dir === t.root || dir.startsWith(t.root + '/'));
                 if (!tree || await realpath(tree.root).catch(() => '') !== tree.root) continue;
                 const status = await gitForProject(tree.root);
-                if (!status || !tree.detached) return status;
-                return { ...status, branch: '@' + tree.head.slice(0, 8) };
+                if (!status) return undefined;
+                return { ...status, worktree: tree.root,
+                    branch: tree.detached ? '@' + tree.head.slice(0, 8) : status.branch };
             }
         }
     } catch {

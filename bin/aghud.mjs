@@ -3,7 +3,8 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { antigravitySession, demoAntigravity, readStatus } from '../src/antigravity.mjs';
 import { renderHud } from '../src/render.mjs';
-import { bindWorktree, gitForSession, terminalKey, memoryForHost } from '../src/host.mjs';
+import { createHudReader, toViewModel } from '../src/view-model.mjs';
+import { bindWorktree, terminalKey } from '../src/host.mjs';
 import { loadTheme } from '../src/theme.mjs';
 import { configureTheme, width, version } from '../src/cli.mjs';
 import { configureStatus } from '../src/status-config.mjs';
@@ -25,22 +26,16 @@ async function status(args, demo, socket) {
         if (socket && await forward(socket, data)) return;
         const columns = override ?? (Number.isInteger(input.terminal_width) && input.terminal_width > 0
             ? Math.min(400, Math.max(12, input.terminal_width)) : 100);
-        if (demo) {
-            data.memory = { percent: 54, used: 17 * 2 ** 30, total: 32 * 2 ** 30 };
-            data.git = { branch: 'main', counts: {} };
-        } else {
-            // Do not run a subprocess in an arbitrary directory sent on stdin.
-            [data.git, data.memory] = await Promise.all([
-                input.vcs?.type === 'git' && data.cwd ? gitForSession({
-                    cwd: process.cwd(), key: terminalKey(), treeHints: [{ path: data.cwd }],
-                }) : undefined,
-                memoryForHost(),
-            ]);
-        }
+        const vm = demo ? toViewModel(data, {
+            memory: { percent: 54, used: 17 * 2 ** 30, total: 32 * 2 ** 30 },
+            git: { branch: 'main', counts: {} },
+        }) : await createHudReader({ root: process.cwd(), key: terminalKey() })({
+            ...data, gitEnabled: input.vcs?.type === 'git' && Boolean(data.cwd),
+        });
         const ansi = !values.plain && process.env.NO_COLOR === undefined;
         const auto = !demo && process.env.TERM_PROGRAM === 'ghostty' && !process.env.TMUX
             && process.env.HJS_CODEX_HUD_GRAPHICS !== '0';
-        console.log(renderHud(data, {
+        console.log(renderHud(vm, {
             theme: loadTheme(), columns, now, ansi, embedded: true, inlineImages: values.pixels || auto,
         }));
     } catch (error) {

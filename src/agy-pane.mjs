@@ -3,7 +3,8 @@ import { createConnection, createServer } from 'node:net';
 import { once } from 'node:events';
 import { dirname, join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
-import { executable, gitForSession, terminalKey, memoryForHost } from './host.mjs';
+import { createHudReader } from './view-model.mjs';
+import { executable, terminalKey } from './host.mjs';
 import { launch, quote } from './launcher.mjs';
 import { watchPane } from './pane.mjs';
 import { readStatus } from './antigravity.mjs';
@@ -63,18 +64,9 @@ export async function watchAgy(control) {
     });
     server.listen(join(dirname(control.file), 'hud.sock'));
     await once(server, 'listening');
-    let git, memory, refresh = 0;
+    const read = createHudReader({ root: control.cwd, key: control.hudKey });
     try {
-        await watchPane(control, async () => {
-            if (!latest) return;
-            if (Date.now() >= refresh) {
-                refresh = Date.now() + 3000;
-                [git, memory] = await Promise.all([gitForSession({
-                    cwd: control.cwd, key: control.hudKey, treeHints: [{ path: latest.cwd }],
-                }), memoryForHost()]);
-            }
-            return { ...latest, git, memory };
-        }, { host: 'Antigravity', delay: 400 });
+        await watchPane(control, () => latest && read(latest), { host: 'Antigravity', delay: 400 });
     } finally {
         server.close();
     }
