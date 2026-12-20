@@ -11,3 +11,9 @@ npm 用于本地测试、打包以及通过 GitHub Release 的完整 .tgz 地址
 1. 核对公开改动、发布授权、包版本、Codex 插件版本、CHANGELOG 和 README 里两条下载地址。不要带入个人配置、登录信息和会话记录。
 2. 执行 `npm test`、`npm run pack:hud`、`npm run verify:packages`。验证两个独立安装目录的入口、主题和卸载行为。
 3. 用 `v<版本>-hubery` 标签触发 GitHub Release。回读两个 tgz 和 SHA256SUMS.txt，验证摘要，再从下载文件独立安装。不要覆盖已发布标签。
+
+## 终端交互验收
+
+- HUD 在任何启动入口都应保留宿主终端日常的鼠标、触控板滚动、输入编辑和历史查看能力。自动创建的专用 tmux 启用 `mouse on`，禁止仅为 HUD 布局或渲染关闭鼠标。紧凑键盘可能没有独立的 Page Up、Page Down、Home 或 End；键盘翻页不能作为普通滚动的替代验收。
+- 修改启动器、分屏、终端协议或鼠标策略后，至少验证 Codex、Antigravity 的受影响入口及支持的终端。真实历史超过一屏时，用鼠标和触控板实际向上、向下滚动，确认显示历史且输入框文字、光标与 Prompt 历史均不被意外改变。另测常见 macOS 编辑键（Command+Delete、Command+左右、Option+Delete、Option+左右）。仅配置值或单元测试通过不足以声明实际交互可用；需要操作者完成实机验收时明确记录。
+- 优先终端原生分屏和协议。Warp 与 tmux 的快捷键损失应按原生链路定位并跟踪上游修复；不为此使用系统级键盘重映射、全局快捷键替换或修改用户键盘习惯。
