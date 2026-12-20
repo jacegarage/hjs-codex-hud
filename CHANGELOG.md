@@ -1,6 +1,6 @@
 # 更新记录
 
-## 未发布
+## 0.5.1
 
 - Codex 和 Antigravity 共用终端分屏能力：cmux、已有 tmux 及普通终端的临时独立 tmux 会话。缺少分屏能力时明确提示恢复入口。Codex 插件也支持已有 tmux 会话。
 
