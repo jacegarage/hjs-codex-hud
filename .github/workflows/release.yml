@@ -29,18 +29,34 @@ jobs:
           - runner: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_UPGRADE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
-      - name: 构建已锁定源码的 tmux 候选版本
+      - name: 安装候选构建依赖
         shell: bash
         run: |
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.arch }}"
-          brew install autoconf automake pkgconf libevent ncurses utf8proc jemalloc
+          brew install autoconf automake pkgconf libevent ncurses jemalloc
+          if [[ "$(uname -m)" = x86_64 ]] && command -v cmake >/dev/null; then
+            # The hosted Intel image already has CMake. Avoid rebuilding its
+            # full toolchain solely to compile the small utf8proc dependency.
+            cmake --version
+            brew install --ignore-dependencies utf8proc
+          else
+            brew install utf8proc
+          fi
+      - name: 构建已锁定源码的 tmux 候选版本
+        shell: bash
+        run: |
+          set -euo pipefail
           commit=$(sed -n "s/^export const TMUX_KITTY_COMMIT = '\([0-9a-f]*\)';$/\1/p" src/tmux-setup.mjs)
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           source_dir="$RUNNER_TEMP/tmux-source"
