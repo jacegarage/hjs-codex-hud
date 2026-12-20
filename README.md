@@ -2,7 +2,7 @@
 
 **在终端里查看 Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
 
-两个安装包共用布局、主题、进度条和窗格渲染。默认内嵌显示，按需选择 cmux 独立窗格。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
+两个安装包共用布局、主题、进度条和窗格渲染。默认内嵌显示，按需选择独立 HUD 窗格（cmux 或 tmux）。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
 
@@ -119,7 +119,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 | 装完后得到什么 | Shell 中可运行的 `cxhud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
 | 启用方式 | 旧版 0.3.2 用 `cxhud`，新版独立模式用 `cxhud pane` | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
 | 何时连接 HUD | 启动器打开窗口或登记会话。Codex 会话日志就绪后开始显示实时数据 | 由 `SessionStart` 绑定当前会话。新会话通常在首次交互时连接 |
-| cmux 中如何显示 | 启动器自动分屏 | 已信任的会话钩子自动分屏 |
+| 自动分屏 | cmux 或 tmux；普通终端自动启动临时 tmux | 已信任的会话钩子在 cmux 或现有 tmux 内分屏 |
 | 普通终端如何显示 | 另开一个 shell，在同一目录运行 `cxhud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
 | 怎么换主题 | 用 `cxhud theme list` 查编号，再运行 `cxhud theme set B2b light` | 对 Codex 说「把 HJS HUD 改成浅色橙柚薄荷」，Skill 调用插件自带的主题命令 |
 | 退出后 | 启动器收回本次 HUD 窗格，独立 `watch` 随会话结束 | `SessionEnd` 回收对应 HUD，独立 `watch` 随会话结束 |
@@ -130,23 +130,23 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
 2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。
-3. cmux 会自动打开下方 HUD。其他终端请另开窗格、标签页或窗口，进入同一项目目录，再运行 `cxhud watch`。
+3. cmux 和已有 tmux 会自动打开下方 HUD。Warp、iTerm2、Ghostty、Terminal 等普通终端有 tmux 时会自动启动独立 tmux 会话，退出后回收。若尚未安装 tmux，macOS 可运行 `brew install tmux`；或使用 `cxhud inline`。需要手动连接时，用 `HJS_CODEX_HUD_NO_SPLIT=1 cxhud pane` 启动，在第二个 shell 进入同一目录运行 `cxhud watch`。
 
 ### Codex 插件入口
 
 1. 在项目目录运行 `codex --no-daemon`。用 `/hooks` 审查并信任 HJS Agent HUD 的 `SessionStart` 和 `SessionEnd`。
 2. 开始或恢复会话。新会话可先发一句「检查 HJS HUD」。恢复上次会话时可用 `codex --no-daemon resume --last`。
-3. cmux 会自动打开 HUD。普通终端可在 Codex 里说「给我这个项目的 HJS HUD 手动连接命令」，把 Codex 给出的 `node "<插件目录>/bin/cxhud.mjs" watch` 命令放到同一项目目录下的第二个 shell 执行。安装时也可以加 `--json`，用输出中的 `installedPath` 找到插件目录。
+3. cmux 或现有 tmux 会自动打开 HUD。普通终端可在 Codex 里说「给我这个项目的 HJS HUD 手动连接命令」，把 Codex 给出的 `node "<插件目录>/bin/cxhud.mjs" watch` 命令放到同一项目目录下的第二个 shell 执行。安装时也可以加 `--json`，用输出中的 `installedPath` 找到插件目录。
 
 插件自动显示需要 `codex --no-daemon`，这样会话钩子可以关联启动它的终端。两条路径在同一目录有多个会话时，`watch` 会提示可选进程号，在命令末尾加对应 PID 即可。macOS 自带 Terminal 建议用新标签页或新窗口来获得独立 shell。
 
 | 终端 | HUD 启动方式 | 显示方式 |
 |---|---|---|
 | cmux | 自动分屏 | E4b 渐变与绘制进度条 |
-| 独立 Ghostty | 手动打开第二个终端会话 | E4b 渐变与绘制进度条 |
-| macOS Terminal、iTerm2、Warp 等 | 手动打开第二个终端会话 | 文字与字符进度条 |
+| 已有 tmux | 自动打开下方窗格 | 文字与字符进度条 |
+| Warp、iTerm2、Ghostty、macOS Terminal 等 | 命令入口自动启动私有 tmux；插件可手动连接 | 文字与字符进度条 |
 
-已验证 cmux 实机和无 cmux 的独立终端会话。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `cxhud preview --visual` 可以预览效果，按 Ctrl+C 返回。
+独立窗格能力依赖终端或 tmux 的控制接口。临时 tmux 不使用个人配置，不影响已有 tmux 会话。`aghud pane` 使用相同分屏机制。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `cxhud preview --visual` 可以预览效果，按 Ctrl+C 返回。
 
 ## 主题
 

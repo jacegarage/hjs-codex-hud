@@ -170,7 +170,7 @@ export function clearGraphics() {
 }
 
 export function supportsGraphics(env = process.env, stdout = process.stdout) {
-    return process.platform === 'darwin' && stdout.isTTY && env.TERM_PROGRAM === 'ghostty'
+    return process.platform === 'darwin' && stdout.isTTY && !env.TMUX && env.TERM_PROGRAM === 'ghostty'
         && env.NO_COLOR === undefined && env.HJS_CODEX_HUD_GRAPHICS !== '0';
 }
 

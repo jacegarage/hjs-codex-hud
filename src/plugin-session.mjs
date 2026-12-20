@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { access, realpath } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
-import { closeHudPane, openHudPane } from './launcher.mjs';
+import { paneBackend } from './launcher.mjs';
 import { clearPreviousHookSessions, endControl, hookDirectory, running, writeControl } from './session-store.mjs';
-import { cmuxExecutable, executable } from './host.mjs';
+import { executable } from './host.mjs';
 import { codexHome } from './system.mjs';
 
 const exec = promisify(execFile);
@@ -67,16 +67,15 @@ export async function runSessionHook(entry, stream = process.stdin, env = proces
         throw error;
     }
 
-    const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = env;
-    if (!workspace || !source || env.HJS_CODEX_HUD_NO_SPLIT === '1') return;
-    const cmux = await cmuxExecutable(env);
-    if (!cmux) return;
-    const pane = await openHudPane(cmux, workspace, source, entry, file);
+    if (env.HJS_CODEX_HUD_NO_SPLIT === '1') return;
+    const backend = await paneBackend(env);
+    if (!backend) return;
+    const pane = await backend.open(entry, file);
     try {
         await access(file);
-        if (!running(owner)) await closeHudPane(cmux, workspace, pane.surface);
+        if (!running(owner)) await backend.close(pane.surface);
     } catch {
-        await closeHudPane(cmux, workspace, pane.surface);
+        await backend.close(pane.surface);
     }
     await pane.resized;
 }

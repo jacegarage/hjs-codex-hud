@@ -1,10 +1,10 @@
 import { execFile, spawn } from 'node:child_process';
-import { realpath, rm, mkdtemp } from 'node:fs/promises';
+import { realpath, rm, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { constants } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
-import { cmuxExecutable } from './host.mjs';
+import { cmuxExecutable, executable } from './host.mjs';
 import { newControlDirectory, writeControl } from './session-store.mjs';
 
 const exec = promisify(execFile);
@@ -53,6 +53,64 @@ export async function closeHudPane(cmuxBin, workspace, surface) {
         .catch(() => {}); // The pane may have closed when the watcher exited.
 }
 
+// Existing multiplexers control only the pane in which the assistant was started.
+export async function paneBackend(env = process.env) {
+    if (env.TMUX && /^%\d+$/.test(env.TMUX_PANE ?? '')) {
+        const binary = await executable('tmux', env.PATH);
+        if (binary) {
+            const run = async args => (await exec(binary, args, { env, timeout: 4000 })).stdout.trim();
+            return {
+                name: 'tmux',
+                async open(entry, control) {
+                    const size = await run(['display-message', '-p', '-t', env.TMUX_PANE,
+                        '#{pane_width} #{pane_height}']);
+                    const [columns, rows] = size.split(' ').map(Number);
+                    if (rows < 6) throw new Error('终端窗格太矮，无法显示独立 HUD。');
+                    const height = Math.min(columns >= 100 ? 12 : 16, Math.floor((rows - 1) / 2));
+                    const surface = await run(['split-window', '-v', '-d', '-P', '-F', '#{pane_id}',
+                        '-t', env.TMUX_PANE, '-l', String(height), '-c', process.cwd(),
+                        process.execPath, entry, '_watch', control]);
+                    if (!/^%\d+$/.test(surface)) throw new Error('tmux 没有返回 HUD 窗格标识。');
+                    return { surface };
+                },
+                close: surface => run(['kill-pane', '-t', surface]).catch(() => {}),
+            };
+        }
+    }
+    const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = env;
+    const binary = workspace && source && await cmuxExecutable(env);
+    if (binary) return {
+        name: 'cmux',
+        open: (entry, control) => openHudPane(binary, workspace, source, entry, control),
+        close: surface => closeHudPane(binary, workspace, surface),
+    };
+}
+
+// A private tmux server provides a portable split without touching the user's sessions or config.
+async function launchInTmux(entry, env, restartArgs) {
+    const binary = await executable('tmux', env.PATH);
+    if (!binary || env.TMUX) {
+        throw new Error('此终端需要 tmux 才能自动分屏。请安装 tmux，或使用内嵌 HUD。Codex 也可设置 HJS_CODEX_HUD_NO_SPLIT=1 后手动运行 cxhud watch。');
+    }
+    const directory = await mkdtemp(join('/tmp', 'hjs-hud-tmux-'));
+    const socket = join(directory, 'socket');
+    const config = join(directory, 'tmux.conf');
+    const result = join(directory, 'exit-status');
+    try {
+        await writeFile(config, 'set -g status off\n', { mode: 0o600 });
+        const command = 'result=$1; shift; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
+        const child = spawn(binary, ['-S', socket, '-f', config, 'new-session', '-c', process.cwd(),
+            '/bin/sh', '-c', command, 'hjs-hud', result, process.execPath, entry, ...restartArgs],
+        { stdio: 'inherit', env });
+        const status = await childStatus(child);
+        const exit = await readFile(result, 'utf8').catch(() => undefined);
+        return exit === undefined ? status || 1 : Number(exit.trim());
+    } finally {
+        await exec(binary, ['-S', socket, 'kill-server'], { timeout: 4000 }).catch(() => {});
+        await rm(directory, { recursive: true, force: true });
+    }
+}
+
 function childStatus(child) {
     return new Promise((resolve, reject) => {
         child.once('error', reject);
@@ -60,10 +118,10 @@ function childStatus(child) {
     });
 }
 
-export async function launch(entry, { binary, env, argsFor, metadata = {}, split, isolated = false }) {
-    const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = env;
-    const cmuxBin = workspace && source && split ? await cmuxExecutable(env) : undefined;
-    if (isolated && !cmuxBin) throw new Error('独立窗格需要在 cmux 内启动。内嵌模式请用 agy。');
+export async function launch(entry, { binary, env, argsFor, metadata = {}, split, isolated = false, restartArgs = process.argv.slice(2) }) {
+    const backend = split ? await paneBackend(env) : undefined;
+    if (split && !backend) return launchInTmux(entry, env, restartArgs);
+    if (isolated && !backend) throw new Error('独立窗格需要 cmux 或 tmux。内嵌模式请用 agy。');
     const cwd = await realpath(process.cwd());
     const directory = isolated ? await mkdtemp('/tmp/hjs-aghud-') : await newControlDirectory();
     const control = join(directory, 'session.json');
@@ -73,8 +131,8 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
     let handleInterrupt;
     let resizePromise;
     try {
-        if (cmuxBin) {
-            const pane = await openHudPane(cmuxBin, workspace, source, entry, control);
+        if (backend) {
+            const pane = await backend.open(entry, control);
             surface = pane.surface;
             resizePromise = pane.resized;
         }
@@ -107,7 +165,7 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
         await rm(directory, { recursive: true, force: true });
         await resizePromise;
         if (surface) {
-            await closeHudPane(cmuxBin, workspace, surface);
+            await backend.close(surface);
         }
     }
 }
