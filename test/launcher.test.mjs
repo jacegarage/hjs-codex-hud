@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { paneBackend } from '../src/launcher.mjs';
+import { paneBackend, privateTmuxConfig } from '../src/launcher.mjs';
 
 // The existing tmux session is identified by its pane ID. Commands use argv
 // rather than shell interpolation, even if the watcher path contains spaces.
@@ -34,4 +34,12 @@ esac
         'kill-pane', '-t', '%8',
     ]);
     assert.equal(await paneBackend({ PATH: dir }), undefined);
+});
+
+
+test('private tmux enables mouse forwarding and negotiates extended keys independently', () => {
+    assert.match(privateTmuxConfig, /^set -g mouse on$/m);
+    assert.match(privateTmuxConfig, /^set -s extended-keys on$/m);
+    assert.match(privateTmuxConfig, /^set -s extended-keys-format csi-u$/m);
+    assert.match(privateTmuxConfig, /^set -g history-limit 100000$/m);
 });

@@ -144,6 +144,7 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
         );
     }
     const heading = [model, projectGit];
+    if (session.startup && workspace.hostname) heading.push([run(workspace.hostname, theme.label)]);
     const title = compact ? '' : safeText(session.title).trim();
     if (title) {
         const titled = [...heading, [run(title, theme.project)]];
@@ -194,7 +195,9 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
         const reset = quota.reset ? '（重置 ' + dateTime(quota.reset) + '）' : '';
         return progress(label, quota.used, usageColor(quota.used), barWidth, reset);
     });
-    add(progress('上下文', usage.context, contextColor, barWidth), ...quotas);
+    add(session.startup && !Number.isFinite(usage.context) ? field('上下文', '—', theme.context)
+        : progress('上下文', usage.context, contextColor, barWidth),
+        ...quotas, session.startup && !usage.quotas.size ? field('额度', '—', theme.label) : []);
 
     const metersEnd = rows.length;
     if (!compact && Number.isFinite(usage.cacheHit)) add(field('缓存命中', usage.cacheHit.toFixed(1) + '%', theme.context));
@@ -237,6 +240,8 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
             .map(([label, value, color]) => field(label, formatNumber(value), color));
         add(...groups);
     }
+
+    if (session.startup && !tokens) add(field('Token', '—', theme.label));
 
     if (usage.compactions > 0) add(field('压缩次数', String(usage.compactions)));
     if (!compact) return rows;

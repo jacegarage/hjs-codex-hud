@@ -129,8 +129,8 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 ### Homebrew 终端入口
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
-2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。
-3. cmux 和已有 tmux 会自动打开下方 HUD。Warp、iTerm2、Ghostty、Terminal 等普通终端有 tmux 时会自动启动独立 tmux 会话，退出后回收。若尚未安装 tmux，macOS 可运行 `brew install tmux`；或使用 `cxhud inline`。需要手动连接时，用 `HJS_CODEX_HUD_NO_SPLIT=1 cxhud pane` 启动，在第二个 shell 进入同一目录运行 `cxhud watch`。
+2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。开发版在会话日志产生前先显示本机信息和配置预览，当前会话用量待日志就绪后显示。
+3. cmux 和已有 tmux 会自动打开下方 HUD。Warp、iTerm2、Ghostty、Terminal 等普通终端有 tmux 时会自动启动独立 tmux 会话，退出后回收。开发版为该专用 tmux 开启鼠标与扩展按键协商；全屏对话的滚轮事件由 Codex 处理，普通滚动历史由 tmux 保留。若尚未安装 tmux，macOS 可运行 `brew install tmux`；或使用 `cxhud inline`。需要手动连接时，用 `HJS_CODEX_HUD_NO_SPLIT=1 cxhud pane` 启动，在第二个 shell 进入同一目录运行 `cxhud watch`。
 
 ### Codex 插件入口
 

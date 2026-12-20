@@ -12,6 +12,8 @@ import { gitForSession, memoryForHost } from './host.mjs';
  *   title?: string}} Measurements
  * @typedef {object} AdapterSnapshot
  * @property {string} [host]
+ * @property {boolean} [startup]
+ * @property {string} [hostname]
  * @property {string} [id]
  * @property {string} [cwd]
  * @property {Array<{path: string}>} [treeHints]
@@ -45,9 +47,9 @@ import { gitForSession, memoryForHost } from './host.mjs';
  *
  * @typedef {object} HudViewModel
  * @property {{name?: string, model?: string, effort?: string, provider?: string}} agent
- * @property {{id?: string, title?: string, status?: string, startedAt?: Date, lastReplyAt?: Date,
+ * @property {{id?: string, title?: string, status?: string, startup?: boolean, startedAt?: Date, lastReplyAt?: Date,
  *   approval?: string, reviewer?: string, sandbox?: string, plan?: string}} session
- * @property {{cwd?: string, project?: string, worktree?: string, git?: GitStatus}} workspace
+ * @property {{cwd?: string, project?: string, hostname?: string, worktree?: string, git?: GitStatus}} workspace
  * @property {{context?: number, used?: number, quotas: Map<number, Quota>, tokens?: Tokens,
  *   cacheHit?: number, cost?: number, compactions?: number}} usage
  * @property {{memory?: Memory, config: ProjectConfig}} system
@@ -92,12 +94,12 @@ export function toViewModel(data, { git, memory, config = {}, title } = {}) {
     return {
         agent: { name: data.host, model: data.model, effort: data.effort, provider: data.provider },
         session: {
-            id: data.id, title: title ?? data.title, status: data.turn,
+            id: data.id, title: title ?? data.title, status: data.turn, startup: data.startup,
             startedAt: date(data.started), lastReplyAt: date(data.lastReply),
             approval: data.approval, reviewer: data.reviewer, sandbox: data.sandbox, plan: data.planLabel,
         },
         workspace: {
-            cwd, project: typeof cwd === 'string' ? cwd.replace(/\/+$/, '').split('/').pop() : undefined,
+            cwd, hostname: data.hostname, project: typeof cwd === 'string' ? cwd.replace(/\/+$/, '').split('/').pop() : undefined,
             worktree: git?.worktree, git: git?.branch ? { branch: git.branch, counts: { ...git.counts } } : undefined,
         },
         usage: {
@@ -144,7 +146,7 @@ export function createHudReader({
         const cwd = root ?? data.cwd;
         const treeHints = root ? [{ path: data.cwd }] : data.treeHints;
         const query = { cwd, id: data.id, key, treeHints };
-        const identity = JSON.stringify([data.host, data.id, cwd, data.cwd, treeHints, data.gitEnabled]);
+        const identity = JSON.stringify([data.host, data.id, cwd, data.cwd, treeHints, data.gitEnabled, data.startup]);
         if (identity !== scope) {
             scope = identity;
             cache = new Map();
@@ -156,12 +158,20 @@ export function createHudReader({
         };
         // Configuration discovery can take longer than an entire frame.
         // A late result only updates its original cache slot.
-        const settings = config && cwd ? cached(cache, 'config', now, () => config(cwd)) : undefined;
+        const settings = config && cwd ? cached(cache, 'config', now, () => config(cwd, data)) : undefined;
         const [status, ram, label] = await Promise.all([
             cwd && data.gitEnabled !== false ? read('git', () => git(query)) : undefined,
             read('memory', memory),
             title && data.id ? read('title', () => title(data.id)) : undefined,
         ]);
-        return toViewModel(data, { git: status, memory: ram, title: label, config: settings?.value });
+        const { startup, ...counts } = settings?.value ?? {};
+        const snapshot = data.startup ? { ...startup, ...data,
+            model: data.model ?? startup?.model, effort: data.effort ?? startup?.effort,
+            approval: data.approval ?? startup?.approval, sandbox: data.sandbox ?? startup?.sandbox,
+            reviewer: data.reviewer ?? startup?.reviewer, provider: data.provider ?? startup?.provider,
+            windows: data.windows?.size ? data.windows : startup?.windows,
+            turn: data.turn === 'running' ? 'running · 配置预览' : '等待会话数据 · 配置预览',
+        } : data;
+        return toViewModel(snapshot, { git: status, memory: ram, title: label, config: counts });
     };
 }

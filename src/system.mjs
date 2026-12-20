@@ -139,7 +139,30 @@ async function instructionCount(cwd, home) {
     }
 }
 
-function configurationCounts(codex, cwd, home) {
+function configuredSession(config) {
+    const text = value => typeof value === 'string' ? value : undefined;
+    return {
+        model: text(config.model), effort: text(config.model_reasoning_effort),
+        provider: text(config.model_provider), approval: text(config.approval_policy),
+        sandbox: text(config.sandbox_mode), reviewer: text(config.approvals_reviewer),
+    };
+}
+
+export function accountQuota(result, now = Date.now()) {
+    const rate = result?.rateLimitsByLimitId?.codex ?? result?.rateLimits;
+    const windows = new Map();
+    for (const window of [rate?.primary, rate?.secondary]) {
+        const minutes = window?.windowDurationMins;
+        const used = window?.usedPercent;
+        if (![300, 10080].includes(minutes) || !Number.isFinite(used) || used < 0 || used > 100) continue;
+        const reset = Number.isFinite(window.resetsAt) ? new Date(window.resetsAt * 1000) : undefined;
+        if (reset && (!Number.isFinite(+reset) || +reset <= now)) continue;
+        windows.set(minutes, { used, reset });
+    }
+    return windows;
+}
+
+function configurationCounts(codex, cwd, home, startup) {
     if (!codex) return Promise.resolve({});
     return new Promise(resolveCounts => {
         const child = spawn(codex, ['app-server', '--listen', 'stdio://'], {
@@ -148,7 +171,7 @@ function configurationCounts(codex, cwd, home) {
         const input = createInterface({ input: child.stdout });
         const counts = {};
         const pending = new Set([2, 3]);
-        const timeout = setTimeout(finish, 2000);
+        const timeout = setTimeout(finish, startup ? 5000 : 2000);
         let finished = false;
 
         function finish() {
@@ -176,8 +199,20 @@ function configurationCounts(codex, cwd, home) {
                 send({ id: 3, method: 'hooks/list', params: { cwds: [cwd] } });
             }
             if (reply?.id === 2) {
-                const servers = reply.result?.config?.mcp_servers;
+                const config = reply.result?.config;
+                const servers = config?.mcp_servers;
+                if (startup && config) {
+                    counts.startup = configuredSession(config);
+                    // The account endpoint is meaningful only for the OpenAI provider.
+                    if (!config.model_provider || config.model_provider === 'openai') {
+                        pending.add(4);
+                        send({ id: 4, method: 'account/rateLimits/read' });
+                    }
+                }
                 if (servers) counts.mcp = Object.values(servers).filter(server => server?.enabled !== false).length;
+            }
+            if (reply?.id === 4 && reply.result && counts.startup) {
+                counts.startup.windows = accountQuota(reply.result);
             }
             if (reply?.id === 3) {
                 const hooks = reply.result?.data?.[0]?.hooks;
@@ -190,7 +225,7 @@ function configurationCounts(codex, cwd, home) {
     });
 }
 
-export async function environmentForProject(codex, cwd, home) {
+export async function environmentForProject(codex, cwd, home, { startup = false } = {}) {
     let directory;
     try {
         directory = realpathSync(cwd);
@@ -199,7 +234,7 @@ export async function environmentForProject(codex, cwd, home) {
         return {};
     }
     const [instructions, counts] = await Promise.all([
-        instructionCount(directory, home), configurationCounts(codex, directory, home),
+        instructionCount(directory, home), configurationCounts(codex, directory, home, startup),
     ]);
     return { instructions, ...counts };
 }

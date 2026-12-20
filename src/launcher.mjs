@@ -86,6 +86,17 @@ export async function paneBackend(env = process.env) {
     };
 }
 
+// Codex samples tmux's mouse setting to decide whether to capture transcript scrolls.
+// Extended keys are negotiated by the terminal and passed through in CSI-u format.
+export const privateTmuxConfig = [
+    'set -g status off',
+    'set -g mouse on',
+    'set -g history-limit 100000',
+    'set -s extended-keys on',
+    'set -s extended-keys-format csi-u',
+    '',
+].join('\n');
+
 // A private tmux server provides a portable split without touching the user's sessions or config.
 async function launchInTmux(entry, env, restartArgs) {
     const binary = await executable('tmux', env.PATH);
@@ -97,7 +108,7 @@ async function launchInTmux(entry, env, restartArgs) {
     const config = join(directory, 'tmux.conf');
     const result = join(directory, 'exit-status');
     try {
-        await writeFile(config, 'set -g status off\n', { mode: 0o600 });
+        await writeFile(config, privateTmuxConfig, { mode: 0o600 });
         const command = 'result=$1; shift; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
         const child = spawn(binary, ['-S', socket, '-f', config, 'new-session', '-c', process.cwd(),
             '/bin/sh', '-c', command, 'hjs-hud', result, process.execPath, entry, ...restartArgs],

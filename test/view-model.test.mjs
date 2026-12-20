@@ -7,6 +7,7 @@ import { createHudReader, toViewModel } from '../src/view-model.mjs';
 import { buildRows } from '../src/layout.mjs';
 import { renderHud } from '../src/render.mjs';
 import { E4B } from '../src/theme.mjs';
+import { accountQuota } from '../src/system.mjs';
 
 const facts = { git: { branch: 'feature/ui', counts: { '!': 2 } },
     memory: { used: 2 ** 30, total: 2 ** 31, percent: 50 } };
@@ -128,4 +129,43 @@ test('time since last reply survives projection and compact headers retain the G
     const lines = buildRows(vm, { now, theme: E4B, columns: 16, compact: true });
     assert.match(lines[0].map(run => run.text).join(''), /git:\(/);
     assert.ok(lines.length <= 3);
+});
+
+
+test('startup shows local measurements and configured model without borrowing session usage', async () => {
+    const probe = Promise.withResolvers();
+    const read = createHudReader({ config: (_cwd, data) => data.startup ? probe.promise : {},
+        git: () => facts.git, memory: () => facts.memory });
+    const data = { host: 'Codex', cwd: '/project', hostname: 'test-mac', startup: true };
+    const options = { theme: E4B, columns: 120, ansi: false };
+    const first = await read(data);
+    assert.match(renderHud(first, options), /project git:\(feature\/ui !2\)/);
+    assert.match(renderHud(first, options), /test-mac/);
+    assert.match(renderHud(first, options), /上下文 —/);
+    assert.match(renderHud(first, options), /Token —/);
+    assert.match(renderHud(first, options), /额度 —/);
+    probe.resolve({ hooks: 2, startup: { model: 'configured-model', effort: 'high',
+        windows: new Map([[10080, { used: 12 }]]) } });
+    await new Promise(resolve => setImmediate(resolve));
+    const ready = await read(data);
+    assert.match(renderHud(ready, options), /configured-model high/);
+    assert.match(renderHud(ready, options), /周额度.*12%/);
+    assert.deepEqual(ready.system.config, { hooks: 2 });
+    const live = await read({ host: 'Codex', cwd: '/project', id: 'fresh', model: 'actual-model',
+        turn: 'running', context: 0, tokens: { total_tokens: 0 } });
+    assert.match(renderHud(live, options), /actual-model/);
+    assert.doesNotMatch(renderHud(live, options), /configured-model|配置预览|12%|Token —/);
+    assert.equal(live.usage.context, 0);
+});
+
+test('account quota uses the Codex bucket and excludes expired and malformed limits', () => {
+    const now = 1_000_000;
+    const result = { rateLimits: { primary: { windowDurationMins: 300, usedPercent: 99 } },
+        rateLimitsByLimitId: { codex: {
+            primary: { windowDurationMins: 300, usedPercent: 5, resetsAt: 900 },
+            secondary: { windowDurationMins: 10080, usedPercent: 0, resetsAt: 1100 },
+        } } };
+    assert.deepEqual(accountQuota(result, now), new Map([[10080, { used: 0, reset: new Date(1_100_000) }]]));
+    assert.equal(accountQuota({ rateLimits: { primary: { windowDurationMins: 300, usedPercent: 101 } } }, now).size, 0);
+    assert.equal(accountQuota(undefined, now).size, 0);
 });
