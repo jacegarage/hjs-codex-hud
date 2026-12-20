@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { realpath, rm, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { constants } from 'node:os';
-import { join, resolve } from 'node:path';
+import { constants, homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
 import { cmuxExecutable, executable } from './host.mjs';
@@ -53,10 +53,33 @@ export async function closeHudPane(cmuxBin, workspace, surface) {
         .catch(() => {}); // The pane may have closed when the watcher exited.
 }
 
+// Only the HUD-owned private server may select a different tmux executable.
+export async function privateTmuxExecutable(env = process.env) {
+    const config = join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'hjs-codex-hud', 'tmux.json');
+    let path;
+    try {
+        const settings = JSON.parse(await readFile(config, 'utf8'));
+        if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
+            typeof settings.binary !== 'string' || !isAbsolute(settings.binary)) {
+            throw new Error('binary must be an absolute path');
+        }
+        path = settings.binary;
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw new Error(`HUD 专用 tmux 配置无效：${config}`, { cause: error });
+    }
+    if (!path) return executable('tmux', env.PATH);
+    const binary = await executable(path, env.PATH);
+    if (!binary) throw new Error(`HUD 专用 tmux 不可执行：${path}。请恢复或移除 ${config} 后重试。`);
+    return binary;
+}
+
 // Existing multiplexers control only the pane in which the assistant was started.
 export async function paneBackend(env = process.env) {
     if (env.TMUX && /^%\d+$/.test(env.TMUX_PANE ?? '')) {
-        const binary = await executable('tmux', env.PATH);
+        const ownsServer = env.HJS_HUD_PRIVATE_TMUX_SOCKET === env.TMUX.split(',')[0];
+        const selected = ownsServer && env.HJS_HUD_PRIVATE_TMUX_BIN;
+        const binary = await executable(selected || 'tmux', env.PATH);
+        if (selected && !binary) throw new Error(`HUD 专用 tmux 不可执行：${selected}`);
         if (binary) {
             const run = async args => (await exec(binary, args, { env, timeout: 4000 })).stdout.trim();
             return {
@@ -99,7 +122,7 @@ export const privateTmuxConfig = [
 
 // A private tmux server provides a portable split without touching the user's sessions or config.
 async function launchInTmux(entry, env, restartArgs) {
-    const binary = await executable('tmux', env.PATH);
+    const binary = await privateTmuxExecutable(env);
     if (!binary || env.TMUX) {
         throw new Error('此终端需要 tmux 才能自动分屏。请安装 tmux，或使用内嵌 HUD。Codex 也可设置 HJS_CODEX_HUD_NO_SPLIT=1 后手动运行 cxhud watch。');
     }
@@ -112,7 +135,7 @@ async function launchInTmux(entry, env, restartArgs) {
         const command = 'result=$1; shift; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
         const child = spawn(binary, ['-S', socket, '-f', config, 'new-session', '-c', process.cwd(),
             '/bin/sh', '-c', command, 'hjs-hud', result, process.execPath, entry, ...restartArgs],
-        { stdio: 'inherit', env });
+        { stdio: 'inherit', env: { ...env, HJS_HUD_PRIVATE_TMUX_BIN: binary, HJS_HUD_PRIVATE_TMUX_SOCKET: socket } });
         const status = await childStatus(child);
         const exit = await readFile(result, 'utf8').catch(() => undefined);
         return exit === undefined ? status || 1 : Number(exit.trim());

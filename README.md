@@ -146,7 +146,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 | 已有 tmux | 自动打开下方窗格 | 文字与字符进度条 |
 | Warp、iTerm2、Ghostty、macOS Terminal 等 | 命令入口自动启动私有 tmux；插件可手动连接 | 文字与字符进度条 |
 
-独立窗格能力依赖终端或 tmux 的控制接口。临时 tmux 不使用个人配置，不影响已有 tmux 会话。`aghud pane` 使用相同分屏机制。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `cxhud preview --visual` 可以预览效果，按 Ctrl+C 返回。
+独立窗格能力依赖终端或 tmux 的控制接口。临时 tmux 不使用个人配置。若需测试支持新协议的独立 tmux，可在 `~/.config/hjs-codex-hud/tmux.json`（尊重 `XDG_CONFIG_HOME`）中写入 `{"binary":"/absolute/path/to/tmux"}`。仅 HUD 自动创建的私有服务器使用该可执行文件；既有 tmux 服务器和 cmux 原生分屏保持各自的入口。`cxhud doctor` 会列出 HUD 私有服务器采用的二进制。删除该配置即可恢复从 PATH 查找 tmux。无效路径明确报错，避免静默回退到不支持所需协议的版本。`aghud pane` 使用相同分屏机制。各终端的图形支持随版本而异，渐变在 Ghostty 图形模式开启。用终端入口运行 `cxhud preview --visual` 可以预览效果，按 Ctrl+C 返回。
 
 ## 主题
 

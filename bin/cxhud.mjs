@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createHudReader } from '../src/view-model.mjs';
 import { demoSession } from '../src/demo.mjs';
 import { footerArgs, serve } from '../src/codex-footer.mjs';
-import { launch, paneBackend } from '../src/launcher.mjs';
+import { launch, paneBackend, privateTmuxExecutable } from '../src/launcher.mjs';
 import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
 import { codexHome, titleForSession } from '../src/system.mjs';
@@ -73,15 +73,15 @@ async function preview(args) {
 }
 
 async function doctor() {
-    const [codex, cmux, git, tmux, backend] = await Promise.all([
+    const [codex, cmux, git, tmux, backend, privateTmux] = await Promise.all([
         executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'),
-        executable('tmux'), paneBackend(),
+        executable('tmux'), paneBackend(), privateTmuxExecutable(),
     ]);
     const platform = process.platform === 'darwin';
     for (const [label, present] of [
         ['macOS', platform], ['Codex CLI', codex], ['cmux（可选，用于自动分屏）', cmux], ['Git', git],
         ['tmux（可选，用于跨终端自动分屏）', tmux],
-        ['当前分屏能力', backend?.name], ['Ghostty 图形模式', supportsGraphics()],
+        ['当前分屏能力', backend?.name], ['HUD 专用 tmux', privateTmux], ['Ghostty 图形模式', supportsGraphics()],
     ]) console.log((present ? '✓ ' : '– ') + label + (typeof present === 'string' ? ' ' + present : ''));
     return platform && codex ? 0 : 1;
 }
