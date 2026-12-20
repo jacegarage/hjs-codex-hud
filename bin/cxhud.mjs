@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createHudReader } from '../src/view-model.mjs';
 import { demoSession } from '../src/demo.mjs';
 import { footerArgs, serve } from '../src/codex-footer.mjs';
-import { launch, paneBackend, privateTmuxExecutable } from '../src/launcher.mjs';
+import { launch, paneBackend, privateTmuxExecutable, tmuxSupportsKitty } from '../src/launcher.mjs';
 import { runSessionHook } from '../src/plugin-session.mjs';
 import { RolloutReader } from '../src/rollout.mjs';
 import { codexHome, titleForSession } from '../src/system.mjs';
@@ -16,11 +16,13 @@ import { renderPane } from '../src/pane.mjs';
 import { watch } from '../src/watch.mjs';
 import { chooseSession, waitControl } from '../src/session-store.mjs';
 import { configureTheme, width, version } from '../src/cli.mjs';
+import { configureTmux } from '../src/tmux-setup.mjs';
 
 const help = `HJS Agent HUD · cxhud ${version}
 
 用法
-  cxhud [inline] [Codex 参数]  内嵌 HUD（实验性，当前进程）
+  cxhud [pane] [Codex 参数]    自动分屏（按能力回退）
+  cxhud inline [Codex 参数]  内嵌 HUD（实验性，当前进程）
   cxhud pane [Codex 参数]      独立 HUD 窗格
   cxhud watch [PID]         在另一个终端窗格打开 HUD
   cxhud preview             显示合成示例
@@ -29,6 +31,7 @@ const help = `HJS Agent HUD · cxhud ${version}
   cxhud theme list|show|set|import  查看或设置主题
   cxhud bind               在当前独立工作树内关联本会话
   cxhud doctor              检查安装及当前终端
+  cxhud tmux status|install|use|reset  管理 HUD 专用 tmux
   cxhud --version           显示版本
 
 preview 和 render 接受 --plain、--columns <列数>。`;
@@ -81,7 +84,8 @@ async function doctor() {
     for (const [label, present] of [
         ['macOS', platform], ['Codex CLI', codex], ['cmux（可选，用于自动分屏）', cmux], ['Git', git],
         ['tmux（可选，用于跨终端自动分屏）', tmux],
-        ['当前分屏能力', backend?.name], ['HUD 专用 tmux', privateTmux], ['Ghostty 图形模式', supportsGraphics()],
+        ['当前原生分屏能力', backend?.name], ['HUD 专用 tmux', privateTmux],
+        ['tmux 完整 Kitty 键盘协议', await tmuxSupportsKitty(privateTmux)], ['Ghostty 图形模式', supportsGraphics()],
     ]) console.log((present ? '✓ ' : '– ') + label + (typeof present === 'string' ? ' ' + present : ''));
     return platform && codex ? 0 : 1;
 }
@@ -94,6 +98,7 @@ async function main(args) {
     if (command === '_footer') return serve();
     if (command === 'doctor') return doctor();
     if (command === 'theme') return configureTheme(rest);
+    if (command === 'tmux') return console.log(await configureTmux(rest));
     if (command === 'preview') return preview(rest);
     if (command === 'render') {
         const { values, positionals } = opts(rest);
@@ -119,15 +124,16 @@ async function main(args) {
     }
     if (command === '_watch' && rest.length === 1) return watch(await waitControl(rest[0]));
     const entry = fileURLToPath(import.meta.url);
-    const pane = command === 'pane' || (command !== 'inline' && process.env.HJS_HUD_MODE === 'pane');
+    const pane = command === 'pane' || (command !== 'inline' && process.env.HJS_HUD_MODE !== 'inline');
     const flags = command === 'pane' || command === 'inline' || command === '--' ? rest : args;
     if (!process.stdin.isTTY) throw new Error('启动交互式 Codex 需要终端。');
     const binary = await executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex');
     if (!binary) throw new Error('没有找到 codex，请运行 cxhud doctor 检查。');
     const env = { ...process.env, CODEX_HOME: codexHome(), HJS_CODEX_HUD_LAUNCHER: '1' };
+    const manualPane = pane && env.HJS_CODEX_HUD_NO_SPLIT === '1';
     return launch(entry, {
-        binary, env, argsFor: () => ['--no-daemon', ...(pane ? [] : footerArgs(entry)), ...flags],
-        metadata: { home: env.CODEX_HOME, codex: binary }, split: pane && env.HJS_CODEX_HUD_NO_SPLIT !== '1',
+        binary, env, argsFor: directory => ['--no-daemon', ...((directory || manualPane) ? [] : footerArgs(entry)), ...flags],
+        metadata: { home: env.CODEX_HOME, codex: binary }, split: pane && !manualPane,
     });
 
 }

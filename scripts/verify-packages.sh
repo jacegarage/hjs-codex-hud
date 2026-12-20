@@ -26,6 +26,7 @@ for pair in codex:cxhud antigravity:aghud; do
   node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig || p.bin[process.argv[2]] !== "bin/" + process.argv[2] + ".mjs" || p.os.join() !== "darwin") process.exit(1)' "$root/package.json" "$cmd"
   test "$("$entry" --version)" = "$version"
   "$entry" preview --plain --columns 120
+  "$entry" tmux status | grep -q Kitty
   "$entry" theme list > "$temp/themes-$id"
   test "$(wc -l < "$temp/themes-$id")" -eq 20
   test "$(ls -1 "$root/bin" | wc -l)" -eq 1

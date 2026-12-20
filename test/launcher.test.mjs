@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, paneBackend, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
+import { configureTmux } from '../src/tmux-setup.mjs';
 
 // The existing tmux session is identified by its pane ID. Commands use argv
 // rather than shell interpolation, even if the watcher path contains spaces.
@@ -86,15 +87,50 @@ test('private launcher passes only the selected binary and socket to its own ser
     await mkdir(join(dir, 'hjs-codex-hud'));
     await writeFile(join(dir, 'hjs-codex-hud', 'tmux.json'), JSON.stringify({ binary: candidate }));
     await writeFile(candidate, `#!/bin/sh
-if [ "$5" = 'new-session' ]; then
+if [ "$5" = 'new-session' ] && [ "$6" = '-c' ]; then
     printf '%s\\n' "$HJS_HUD_PRIVATE_TMUX_BIN" "$HJS_HUD_PRIVATE_TMUX_SOCKET" "$2" > "$HUD_TEST_LOG"
+    shift 11
+    printf 0 > "$1"
 fi
 exit 0
 `, { mode: 0o700 });
-    const env = { PATH: dir, XDG_CONFIG_HOME: dir, HUD_TEST_LOG: log };
+    const env = { PATH: dir, XDG_CONFIG_HOME: dir, HUD_TEST_LOG: log,
+        CMUX_WORKSPACE_ID: 'workspace:1', CMUX_SURFACE_ID: 'surface:1' };
     await launch('/fake/entry.mjs', { env, split: true, restartArgs: ['pane'] });
     const [binary, recordedSocket, socketArg] = (await readFile(log, 'utf8')).trim().split('\n');
     assert.equal(binary, candidate);
     assert.equal(recordedSocket, socketArg);
     assert.match(socketArg, /hjs-hud-tmux-.*\/socket$/);
+});
+
+
+test('old tmux falls back to an embedded status line without relaunching the agent', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'hud-tmux-fallback-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const tmux = join(dir, 'tmux');
+    const agent = join(dir, 'agent');
+    const log = join(dir, 'calls');
+    await writeFile(tmux, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+    await writeFile(agent, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HUD_TEST_LOG"\n', { mode: 0o700 });
+    const env = { PATH: dir, XDG_CONFIG_HOME: dir, HUD_TEST_LOG: log };
+    const code = await launch('/fake/entry.mjs', { binary: agent, env, split: true,
+        argsFor: directory => [directory ? 'separate' : 'inline'], restartArgs: ['pane'] });
+    assert.equal(code, 0);
+    assert.equal((await readFile(log, 'utf8')).trim(), 'inline');
+});
+
+
+test('tmux preference can be validated, persisted and reset without touching PATH', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'hud-tmux-pref-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const binary = join(dir, 'candidate');
+    await writeFile(binary, '#!/bin/sh\nexit 0\n', { mode: 0o700 });
+    const env = { PATH: dir, XDG_CONFIG_HOME: dir };
+    assert.match(await configureTmux(['use', binary], env), /candidate/);
+    assert.equal(await privateTmuxExecutable(env), binary);
+    assert.match(await configureTmux(['status'], env), /Kitty/);
+    await assert.rejects(configureTmux(['use', 'candidate'], env), /tmux use/);
+    assert.equal(await privateTmuxExecutable(env), binary);
+    await configureTmux(['reset'], env);
+    assert.equal(await privateTmuxExecutable(env), undefined);
 });

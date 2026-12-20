@@ -1,11 +1,37 @@
 # 更新记录
 
-## 未发布
+## 0.5.2
+
+- 自动分屏入口统一优先使用支持完整 Kitty 键盘协议的 tmux；已有 tmux 会话继续使用原服务，不嵌套。无可用私有 tmux 时回退至终端原生分屏，再回退至 Agent 内嵌状态栏。
+- 新增 `cxhud tmux` 与 `aghud tmux` 的安装、状态、选择和恢复命令。可从 tmux 上游固定源码提交构建 HUD 专用版本，解决 macOS Command 与 Option 编辑键转发问题；无需替换系统 tmux。普通启动和安装包不自动联网编译。
 
 - 支持为 HUD 自动创建的私有 tmux 指定独立可执行文件，保留系统 tmux 及 cmux 原生分屏行为，并可通过 doctor 核对实际选择。
 
 - Codex 独立 HUD 在首次会话日志可用前显示项目、Git、机器、内存、配置预览和可用的 OpenAI 账号额度。缺失的上下文、额度和 Token 保留为待获取状态，日志就绪后切换到当前会话数据。
 - 普通终端自动创建的专用 tmux 开启鼠标、历史缓存与扩展按键协商。Codex 全屏会话可以接收滚轮事件，避免滚轮被解释为上下方向键。
+
+### 下载哪个文件？
+
+**先按你使用的 Agent 选择 HUD 安装包。** 两个 HUD 可以单独安装，也可以同时安装。GitHub 自动附带的 Source code (zip) 和 Source code (tar.gz) 适合阅读或自行构建 HUD 源码，正常安装无需下载。tmux 附件用于解决旧 tmux 在 macOS 全屏终端中的 Command、Option 快捷键转发问题，属于可选的共享分屏组件。
+
+| Release 附件 | 作用和使用场景 |
+|---|---|
+| `hjs-codex-hud-0.5.2.tgz` | Codex CLI 用户安装，提供 `cxhud` 命令、独立分屏和内嵌 HUD。 |
+| `hjs-antigravity-hud-0.5.2.tgz` | Antigravity CLI 用户安装，提供 `aghud` 命令、独立分屏和原生 statusline HUD。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac（M1/M2/M3/M4 等）可选。用于现有 tmux 缺少完整 Kitty 键盘协议时。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选。作用相同，仅架构不同。 |
+| `SHA256SUMS.txt` | 校验清单，包含上面四个安装/运行包的 SHA-256 摘要。 |
+
+HUD 包使用 `npm install -g ./hjs-codex-hud-0.5.2.tgz` 或 `npm install -g ./hjs-antigravity-hud-0.5.2.tgz` 安装。tmux 候选包无需作为 npm 包安装；系统 tmux 已支持完整协议时无需下载候选包。旧系统 tmux 不支持时，HUD 自动退回终端原生分屏或内嵌状态栏，因此不会强制进入快捷键异常的分屏模式。
+
+```sh
+cxhud tmux status            # 查看实际采用的 tmux 和协议能力
+cxhud tmux install --binary  # 按 Mac 架构自动下载对应候选附件并校验、安装
+cxhud tmux install --source  # 从锁定上游源码提交编译（需要开发工具）
+cxhud tmux reset             # 恢复系统 PATH 中的 tmux
+```
+
+Antigravity 用户将上面命令的 `cxhud` 换成 `aghud` 即可。两端共用一个 HUD 专用 tmux。二进制附件由 [tmux 上游 PR #5615](https://github.com/tmux/tmux/pull/5615) 的固定提交 `f97f65247cce4dd380d29273e223effdd41e474a` 构建，包含可迁移运行库、终端数据库、许可证与源码信息。macOS 15 及更新版本分别使用 Apple 芯片或 Intel 附件；较旧系统可选择源码构建。该候选尚未成为 tmux 正式发行版，HUD 的专用安装不会替换系统 tmux。现有 tmux 会话继续使用其原服务器；新启动 HUD 自动选择已验收的专用版本。
 
 ## 0.5.1
 

@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
-import { realpath, rm, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { access, realpath, rm, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { constants, homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
 import { cmuxExecutable, executable } from './host.mjs';
@@ -54,8 +54,12 @@ export async function closeHudPane(cmuxBin, workspace, surface) {
 }
 
 // Only the HUD-owned private server may select a different tmux executable.
+export function privateTmuxConfigPath(env = process.env) {
+    return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'hjs-codex-hud', 'tmux.json');
+}
+
 export async function privateTmuxExecutable(env = process.env) {
-    const config = join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'hjs-codex-hud', 'tmux.json');
+    const config = privateTmuxConfigPath(env);
     let path;
     try {
         const settings = JSON.parse(await readFile(config, 'utf8'));
@@ -71,6 +75,31 @@ export async function privateTmuxExecutable(env = process.env) {
     const binary = await executable(path, env.PATH);
     if (!binary) throw new Error(`HUD 专用 tmux 不可执行：${path}。请恢复或移除 ${config} 后重试。`);
     return binary;
+}
+
+// Check the executable on a short-lived, dedicated server. Old tmux rejects the
+// kitty option even if it accepts the superficially similar CSI-u format.
+export async function tmuxSupportsKitty(binary) {
+    if (!binary) return false;
+    const directory = await mkdtemp(join('/tmp', 'hjs-hud-tmux-probe-'));
+    const socket = join(directory, 'socket');
+    const terminfo = join(dirname(binary), 'terminfo');
+    const env = { ...process.env };
+    if (await access(terminfo).then(() => true, () => false)) {
+        env.TERMINFO_DIRS = [terminfo, env.TERMINFO_DIRS, '/usr/share/terminfo'].filter(Boolean).join(':');
+    }
+    try {
+        await exec(binary, ['-S', socket, '-f', '/dev/null', 'new-session', '-d',
+            '-s', 'probe', '/bin/sleep', '10', ';', 'set-option', '-s', 'extended-keys-format', 'kitty'], {
+            timeout: 4000, env,
+        });
+        return true;
+    } catch {
+        return false;
+    } finally {
+        await exec(binary, ['-S', socket, 'kill-server'], { timeout: 4000 }).catch(() => {});
+        await rm(directory, { recursive: true, force: true });
+    }
 }
 
 // Existing multiplexers control only the pane in which the assistant was started.
@@ -121,24 +150,31 @@ export const privateTmuxConfig = [
 ].join('\n');
 
 // A private tmux server provides a portable split without touching the user's sessions or config.
-async function launchInTmux(entry, env, restartArgs) {
-    const binary = await privateTmuxExecutable(env);
-    if (!binary || env.TMUX) {
-        throw new Error('此终端需要 tmux 才能自动分屏。请安装 tmux，或使用内嵌 HUD。Codex 也可设置 HJS_CODEX_HUD_NO_SPLIT=1 后手动运行 cxhud watch。');
-    }
+async function launchInTmux(entry, env, restartArgs, binary) {
     const directory = await mkdtemp(join('/tmp', 'hjs-hud-tmux-'));
     const socket = join(directory, 'socket');
     const config = join(directory, 'tmux.conf');
     const result = join(directory, 'exit-status');
+    const started = result + '.started';
+    const terminfo = join(dirname(binary), 'terminfo');
+    const hasTerminfo = await access(terminfo).then(() => true, () => false);
+    const childEnv = { ...env, PATH: [dirname(binary), env.PATH].filter(Boolean).join(':'),
+        HJS_HUD_PRIVATE_TMUX_BIN: binary, HJS_HUD_PRIVATE_TMUX_SOCKET: socket };
+    if (hasTerminfo) childEnv.TERMINFO_DIRS = [terminfo, env.TERMINFO_DIRS, '/usr/share/terminfo'].filter(Boolean).join(':');
     try {
         await writeFile(config, privateTmuxConfig, { mode: 0o600 });
-        const command = 'result=$1; shift; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
+        const command = 'result=$1; shift; : > "$result.started"; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
         const child = spawn(binary, ['-S', socket, '-f', config, 'new-session', '-c', process.cwd(),
             '/bin/sh', '-c', command, 'hjs-hud', result, process.execPath, entry, ...restartArgs],
-        { stdio: 'inherit', env: { ...env, HJS_HUD_PRIVATE_TMUX_BIN: binary, HJS_HUD_PRIVATE_TMUX_SOCKET: socket } });
+        { stdio: 'inherit', env: childEnv });
         const status = await childStatus(child);
         const exit = await readFile(result, 'utf8').catch(() => undefined);
-        return exit === undefined ? status || 1 : Number(exit.trim());
+        if (exit !== undefined) return Number(exit.trim());
+        if (await readFile(started, 'utf8').catch(() => undefined) !== undefined) return status || 1;
+        console.error('HUD: tmux 未能启动 Agent，尝试终端原生分屏。');
+    } catch (error) {
+        if (await readFile(started, 'utf8').catch(() => undefined) !== undefined) throw error;
+        console.error('HUD: tmux 启动失败，尝试终端原生分屏：' + error.message);
     } finally {
         await exec(binary, ['-S', socket, 'kill-server'], { timeout: 4000 }).catch(() => {});
         await rm(directory, { recursive: true, force: true });
@@ -153,9 +189,34 @@ function childStatus(child) {
 }
 
 export async function launch(entry, { binary, env, argsFor, metadata = {}, split, isolated = false, restartArgs = process.argv.slice(2) }) {
-    const backend = split ? await paneBackend(env) : undefined;
-    if (split && !backend) return launchInTmux(entry, env, restartArgs);
-    if (isolated && !backend) throw new Error('独立窗格需要 cmux 或 tmux。内嵌模式请用 agy。');
+    const preference = env.HJS_HUD_PANE_BACKEND ?? 'auto';
+    if (!['auto', 'native', 'inline'].includes(preference)) {
+        throw new Error('HJS_HUD_PANE_BACKEND 必须为 auto、native 或 inline。');
+    }
+    let backend;
+    if (split && preference !== 'inline') {
+        if (!env.TMUX && preference === 'auto') {
+            let tmux;
+            try {
+                tmux = await privateTmuxExecutable(env);
+            } catch (error) {
+                console.error('HUD: ' + error.message);
+            }
+            if (tmux && await tmuxSupportsKitty(tmux)) {
+                const status = await launchInTmux(entry, env, restartArgs, tmux);
+                if (status !== undefined) return status;
+            } else {
+                console.error('HUD: 未找到支持完整 Kitty 键盘协议的 tmux，尝试终端原生分屏。');
+            }
+        }
+        // An existing tmux owns this terminal. Never start a nested private server.
+        try {
+            backend = await paneBackend(env);
+        } catch (error) {
+            console.error('HUD: 无法连接终端分屏接口：' + error.message);
+        }
+    }
+    if (split && !backend) console.error('HUD: 无可用的自动分屏，使用 Agent 内嵌状态栏。');
     const cwd = await realpath(process.cwd());
     const directory = isolated ? await mkdtemp('/tmp/hjs-aghud-') : await newControlDirectory();
     const control = join(directory, 'session.json');
@@ -166,9 +227,13 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
     let resizePromise;
     try {
         if (backend) {
-            const pane = await backend.open(entry, control);
-            surface = pane.surface;
-            resizePromise = pane.resized;
+            try {
+                const pane = await backend.open(entry, control);
+                surface = pane.surface;
+                resizePromise = pane.resized;
+            } catch (error) {
+                console.error('HUD: 原生分屏失败，使用 Agent 内嵌状态栏：' + error.message);
+            }
         }
         child = spawn(binary, argsFor(surface ? directory : undefined), { stdio: 'inherit', env });
         const status = childStatus(child);

@@ -19,7 +19,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tmux-binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - name: 构建已锁定源码的 tmux 候选版本
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          brew install autoconf automake pkgconf libevent ncurses utf8proc jemalloc
+          commit=$(sed -n "s/^export const TMUX_KITTY_COMMIT = '\([0-9a-f]*\)';$/\1/p" src/tmux-setup.mjs)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          source_dir="$RUNNER_TEMP/tmux-source"
+          mkdir -p "$source_dir"
+          git -C "$source_dir" init -q
+          git -C "$source_dir" fetch --depth=1 https://github.com/tmux/tmux.git "$commit"
+          git -C "$source_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$source_dir" rev-parse HEAD)" = "$commit"
+          prefix=$(brew --prefix)
+          export ACLOCAL_PATH="$prefix/share/aclocal"
+          export PKG_CONFIG_PATH="$prefix/opt/libevent/lib/pkgconfig:$prefix/opt/ncurses/lib/pkgconfig:$prefix/opt/utf8proc/lib/pkgconfig:$prefix/opt/jemalloc/lib/pkgconfig"
+          (cd "$source_dir" && ./autogen.sh && ./configure --enable-utf8proc --enable-jemalloc && make -j4)
+          (cd "$source_dir/regress" && export TEST_TMUX="$source_dir/tmux" && for test in kitty-keys-bindings.sh kitty-keys-input.sh kitty-keys-negotiation.sh kitty-keys-legacy.sh kitty-keys-passthrough.sh kitty-keys-state.sh kitty-keys.sh; do sh "$test"; done)
+          python3 scripts/pack-tmux-candidate.py "$source_dir/tmux" "$source_dir" "$RUNNER_TEMP/tmux-release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tmux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/tmux-release/*.tar.gz
+          if-no-files-found: error
   release:
+    needs: tmux-binaries
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -51,6 +93,21 @@ jobs:
           node scripts/pack.mjs all "$RUNNER_TEMP/hud-release"
           bash scripts/verify-packages.sh "$RUNNER_TEMP/hud-release" --extract
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: tmux-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/hud-release
+      - name: 验证并汇总全部发行附件
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/hud-release"
+          test "$(find . -maxdepth 1 -name 'hjs-tmux-kitty-macos-*.tar.gz' | wc -l)" -eq 2
+          test "$(find . -maxdepth 1 -name 'hjs-tmux-kitty-macos-arm64-*.tar.gz' | wc -l)" -eq 1
+          test "$(find . -maxdepth 1 -name 'hjs-tmux-kitty-macos-x86_64-*.tar.gz' | wc -l)" -eq 1
+          sha256sum hjs-*.tgz hjs-tmux-kitty-macos-*.tar.gz > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
       - name: 发布 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,5 +116,5 @@ jobs:
         run: |
           sed -n "/^## ${VERSION}\$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/hud-release-notes.md"
           gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/hjs-codex-hud-$VERSION.tgz" "$RUNNER_TEMP/hud-release/hjs-antigravity-hud-$VERSION.tgz" \
-            "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
+            "$RUNNER_TEMP/hud-release"/hjs-tmux-kitty-macos-*.tar.gz "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
             --title "HJS Agent HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"

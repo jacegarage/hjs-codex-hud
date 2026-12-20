@@ -7,6 +7,7 @@ import { createHudReader, toViewModel } from '../src/view-model.mjs';
 import { bindWorktree, terminalKey } from '../src/host.mjs';
 import { loadTheme } from '../src/theme.mjs';
 import { configureTheme, width, version } from '../src/cli.mjs';
+import { configureTmux } from '../src/tmux-setup.mjs';
 import { configureStatus } from '../src/status-config.mjs';
 import { forward, launchAgy, watchAgy } from '../src/agy-pane.mjs';
 import { waitControl } from '../src/session-store.mjs';
@@ -48,15 +49,17 @@ async function status(args, demo, socket) {
 async function main([command, ...args]) {
     if (command === 'bind') return bindWorktree(process.cwd(), terminalKey() ?? null);
     if (command === '--version' || command === '-v') return console.log(version);
-    if (!command || ['--help', '-h', 'help'].includes(command)) {
+    if (['--help', '-h', 'help'].includes(command)) {
         return console.log('HJS Agent HUD · Antigravity CLI ' + version +
-            '\naghud preview [--plain] [--columns N]\naghud bind\naghud install | uninstall\naghud pane [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import');
+            '\naghud preview [--plain] [--columns N]\naghud bind\naghud install | uninstall\naghud [pane] [agy 参数]\naghud inline [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import\naghud tmux status | install | use | reset');
     }
-    if (command === 'pane') return launchAgy(fileURLToPath(import.meta.url), args);
+    if (!command || command === 'pane') return launchAgy(fileURLToPath(import.meta.url), args);
+    if (command === 'inline') return launchAgy(fileURLToPath(import.meta.url), args, false);
     if (command === '_watch' && args.length === 1) return watchAgy(await waitControl(args[0]));
     if (command === '_send' && args.length === 1) return status([], false, args[0]);
     if (command === 'status' || command === 'preview') return status(args, command === 'preview');
     if (command === 'theme') return configureTheme(args);
+    if (command === 'tmux') return console.log(await configureTmux(args));
     if (['install', 'uninstall'].includes(command) && !args.length) {
         return console.log(await configureStatus(command, fileURLToPath(import.meta.url)));
     }
