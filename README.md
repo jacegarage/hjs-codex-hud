@@ -139,7 +139,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
 2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。在会话日志产生前先显示本机信息和配置预览，当前会话用量待日志就绪后显示。
 3. 自动分屏优先使用具备完整 Kitty 键盘协议支持的私有 tmux，自动设置下方 HUD 高度（宽屏 12 行，窄屏 16 行），退出后回收。已在 tmux 中时，使用对应已有会话连接，避免嵌套。若新建私有服务器不可用，则回退到支持自动调整高度的终端原生分屏（当前为 cmux），再次失败时使用内嵌状态栏。Warp 的原生自动布局仍只支持等分，故不可自动缩成小 HUD；用户可手动创建原生分屏并调整高度。内嵌模式显式入口为 `cxhud inline` 或 `aghud inline`。
-   HUD 自动创建的专用 tmux 关闭命令前缀，单按 Control+B 即可向左移动一格。已有的个人 tmux 保留原来的前缀和快捷键。升级后重新打开 HUD 分屏即可生效。
+   HUD 自动创建的专用 tmux 禁用所有 tmux 键盘快捷键，保留鼠标选择和滚动。单按 Control+B 即可向左移动一格。已有的个人 tmux 保留原来的前缀和快捷键。升级后重新打开 HUD 分屏即可生效。
 4. 新电脑若安装的 tmux 不支持完整 Kitty 键盘协议，会自动回退，避免按键丢失。需要 tmux 分屏时，可使用下面的安装入口。只修改 HUD 自身的二进制选择，不覆盖系统 tmux：
 
 ```sh

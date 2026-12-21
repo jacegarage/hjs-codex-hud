@@ -141,8 +141,23 @@ export async function paneBackend(env = process.env) {
 // Codex samples tmux's mouse setting to decide whether to capture transcript scrolls.
 // Extended keys are negotiated by the terminal and passed through in CSI-u format.
 export const privateTmuxConfig = [
-    // The HUD owns this server. Let the editor receive Ctrl+B on the first press.
+    // Only the private server is a layout helper. Keep every keyboard chord for the CLI.
     'set -g prefix None',
+    'set -g prefix2 None',
+    ...['root', 'prefix', 'move', 'copy-mode', 'copy-mode-vi'].map(table => 'unbind-key -aq -T ' + table),
+    // Mouse reporting belongs to the CLI when requested. Otherwise allow scrollback
+    // and selection, with a way back out of copy mode using only the pointer.
+    'bind-key -T root WheelUpPane if-shell -F -t = "#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -e -t = }',
+    'bind-key -T root WheelDownPane send-keys -M',
+    'bind-key -T root MouseDown1Pane { select-pane -t = ; send-keys -M }',
+    'bind-key -T root MouseDrag1Pane if-shell -F -t = "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -M }',
+    ...['copy-mode', 'copy-mode-vi'].flatMap(table => [
+        'bind-key -T ' + table + ' WheelUpPane send-keys -X -N 5 scroll-up',
+        'bind-key -T ' + table + ' WheelDownPane send-keys -X -N 5 scroll-down',
+        'bind-key -T ' + table + ' MouseDown1Pane send-keys -X cancel',
+        'bind-key -T ' + table + ' MouseDrag1Pane send-keys -X begin-selection',
+        'bind-key -T ' + table + ' MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel',
+    ]),
     'set -g status off',
     'set -g mouse on',
     'set -g history-limit 100000',

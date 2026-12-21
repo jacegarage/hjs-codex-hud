@@ -79,7 +79,7 @@ printf '%s %s\\n' '${label}' "$1" >> "$HUD_TEST_LOG"
     await assert.rejects(privateTmuxExecutable(env), /tmux/);
 });
 
-test('private launcher leaves Ctrl+B to the agent and uses only the selected binary and socket', async t => {
+test('private launcher keeps keyboard shortcuts for the agent and preserves pointer scrolling', async t => {
     const dir = await mkdtemp(join(tmpdir(), 'hud-private-server-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
     const candidate = join(dir, 'tmux-candidate');
@@ -101,6 +101,17 @@ exit 0
     const [binary, recordedSocket, socketArg] = (await readFile(log, 'utf8')).trim().split('\n');
     const config = await readFile(log + '.conf', 'utf8');
     assert.match(config, /^set -g prefix None$/m);
+    assert.match(config, /^set -g prefix2 None$/m);
+    const commands = config.split('\n');
+    for (const table of ['root', 'prefix', 'move', 'copy-mode', 'copy-mode-vi']) {
+        assert.ok(commands.includes('unbind-key -aq -T ' + table));
+    }
+    for (const binding of commands.filter(line => line.startsWith('bind-key '))) {
+        assert.match(binding, /^bind-key -T (root|copy-mode|copy-mode-vi) (Mouse|Wheel)/);
+    }
+    for (const direction of ['Up', 'Down']) {
+        assert.ok(commands.some(line => line.startsWith('bind-key -T root Wheel' + direction + 'Pane ')));
+    }
     assert.equal(binary, candidate);
     assert.equal(recordedSocket, socketArg);
     assert.match(socketArg, /hjs-hud-tmux-.*\/socket$/);

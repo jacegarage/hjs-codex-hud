@@ -2,7 +2,7 @@
 
 ## 0.5.3
 
-- 修复 Codex 和 Antigravity 的 HUD 专用分屏拦截 Control+B 的问题。单按一次即可向左移动一格。已有的个人 tmux 会话及全局配置保持原样。
+- 修复 Codex 和 Antigravity 的 HUD 专用分屏拦截 Control+B 的问题。专用分屏禁用全部 tmux 键盘快捷键，保留鼠标选择和滚动。单按一次 Control+B 即可向左移动一格。已有的个人 tmux 会话及全局配置保持原样。
 - 升级 HUD 后重新打开分屏即可生效。已安装兼容 tmux 的用户无需重新安装 tmux。
 
 ### 选择安装包
