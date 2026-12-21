@@ -1,5 +1,20 @@
 # 更新记录
 
+## 0.5.3
+
+- 修复 Codex 和 Antigravity 的 HUD 专用分屏拦截 Control+B 的问题。单按一次即可向左移动一格。已有的个人 tmux 会话及全局配置保持原样。
+- 升级 HUD 后重新打开分屏即可生效。已安装兼容 tmux 的用户无需重新安装 tmux。
+
+### 选择安装包
+
+| 附件 | 用途与安装方式 |
+|---|---|
+| `hjs-codex-hud-0.5.3.tgz` | 两种 Mac 架构通用。使用 Codex 时执行 `npm install -g ./hjs-codex-hud-0.5.3.tgz`。 |
+| `hjs-antigravity-hud-0.5.3.tgz` | 两种 Mac 架构通用。使用 Antigravity 时执行 `npm install -g ./hjs-antigravity-hud-0.5.3.tgz`。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac 可选分屏组件。运行 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选分屏组件。运行同一安装命令自动选择，两个 HUD 共用。 |
+| `SHA256SUMS.txt` | 两种架构共用的校验清单，无需安装。下载全部四个包后运行 `shasum -a 256 -c SHA256SUMS.txt`。 |
+
 ## 0.5.2
 
 - 自动分屏入口统一优先使用支持完整 Kitty 键盘协议的 tmux；已有 tmux 会话继续使用原服务，不嵌套。无可用私有 tmux 时回退至终端原生分屏，再回退至 Agent 内嵌状态栏。

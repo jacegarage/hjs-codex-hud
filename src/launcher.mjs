@@ -141,6 +141,8 @@ export async function paneBackend(env = process.env) {
 // Codex samples tmux's mouse setting to decide whether to capture transcript scrolls.
 // Extended keys are negotiated by the terminal and passed through in CSI-u format.
 export const privateTmuxConfig = [
+    // The HUD owns this server. Let the editor receive Ctrl+B on the first press.
+    'set -g prefix None',
     'set -g status off',
     'set -g mouse on',
     'set -g history-limit 100000',

@@ -79,7 +79,7 @@ printf '%s %s\\n' '${label}' "$1" >> "$HUD_TEST_LOG"
     await assert.rejects(privateTmuxExecutable(env), /tmux/);
 });
 
-test('private launcher passes only the selected binary and socket to its own server', async t => {
+test('private launcher leaves Ctrl+B to the agent and uses only the selected binary and socket', async t => {
     const dir = await mkdtemp(join(tmpdir(), 'hud-private-server-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
     const candidate = join(dir, 'tmux-candidate');
@@ -89,6 +89,7 @@ test('private launcher passes only the selected binary and socket to its own ser
     await writeFile(candidate, `#!/bin/sh
 if [ "$5" = 'new-session' ] && [ "$6" = '-c' ]; then
     printf '%s\\n' "$HJS_HUD_PRIVATE_TMUX_BIN" "$HJS_HUD_PRIVATE_TMUX_SOCKET" "$2" > "$HUD_TEST_LOG"
+    /bin/cat "$4" > "$HUD_TEST_LOG.conf"
     shift 11
     printf 0 > "$1"
 fi
@@ -98,6 +99,8 @@ exit 0
         CMUX_WORKSPACE_ID: 'workspace:1', CMUX_SURFACE_ID: 'surface:1' };
     await launch('/fake/entry.mjs', { env, split: true, restartArgs: ['pane'] });
     const [binary, recordedSocket, socketArg] = (await readFile(log, 'utf8')).trim().split('\n');
+    const config = await readFile(log + '.conf', 'utf8');
+    assert.match(config, /^set -g prefix None$/m);
     assert.equal(binary, candidate);
     assert.equal(recordedSocket, socketArg);
     assert.match(socketArg, /hjs-hud-tmux-.*\/socket$/);
