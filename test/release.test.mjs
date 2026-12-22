@@ -21,3 +21,12 @@ test('release uses GitHub asset URLs for both packages and no registry publishin
         assert.doesNotMatch(read('.github/workflows/' + name), /npm\s+(?:publish|login|whoami|view)\b|registry\.npmjs\.org/);
     }
 });
+
+test('release pipeline reuses verified tmux candidates and builds only the rest', () => {
+    const workflow = read('.github/workflows/release.yml');
+    assert.match(workflow, /tmux-candidates:\n    runs-on: ubuntu-latest/);
+    assert.match(workflow, /if: \$\{\{ needs\.tmux-candidates\.outputs\.build != '\[\]' \}\}/);
+    assert.match(workflow, /include: \$\{\{ fromJSON\(needs\.tmux-candidates\.outputs\.build\) \}\}/);
+    assert.match(workflow, /needs: \[tmux-candidates, tmux-binaries\]/);
+    assert.match(workflow, /needs\.tmux-binaries\.result == 'skipped'/);
+});

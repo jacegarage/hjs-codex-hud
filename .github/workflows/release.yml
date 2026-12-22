@@ -19,15 +19,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tmux-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - name: 查找并校验已发布的同提交 tmux 包
+        id: reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          build='['
+          separator=''
+          for entry in 'arm64:macos-15' 'x86_64:macos-15-intel'; do
+            arch="${entry%%:*}"
+            runner="${entry##*:}"
+            if python3 scripts/reuse-tmux-candidate.py "$arch" "$RUNNER_TEMP/tmux-reused/$arch"; then
+              echo "$arch=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$arch=false" >> "$GITHUB_OUTPUT"
+              build+="$separator{\"runner\":\"$runner\",\"arch\":\"$arch\"}"
+              separator=','
+            fi
+          done
+          build+=']'
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.reuse.outputs.arm64 == 'true'
+        with:
+          name: tmux-arm64
+          path: ${{ runner.temp }}/tmux-reused/arm64/hjs-tmux-kitty-macos-arm64-*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.reuse.outputs.x86_64 == 'true'
+        with:
+          name: tmux-x86_64
+          path: ${{ runner.temp }}/tmux-reused/x86_64/hjs-tmux-kitty-macos-x86_64-*.tar.gz
+          if-no-files-found: error
+    outputs:
+      build: ${{ steps.reuse.outputs.build }}
   tmux-binaries:
+    needs: tmux-candidates
+    if: ${{ needs.tmux-candidates.outputs.build != '[]' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
+        include: ${{ fromJSON(needs.tmux-candidates.outputs.build) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
@@ -68,7 +111,8 @@ jobs:
           path: ${{ runner.temp }}/tmux-release/*.tar.gz
           if-no-files-found: error
   release:
-    needs: tmux-binaries
+    needs: [tmux-candidates, tmux-binaries]
+    if: ${{ !cancelled() && needs.tmux-candidates.result == 'success' && (needs.tmux-binaries.result == 'success' || needs.tmux-binaries.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
