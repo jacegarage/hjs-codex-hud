@@ -37,7 +37,7 @@ esac
     assert.equal(await paneBackend({ PATH: dir }), undefined);
 });
 
-test('only the HUD-owned tmux server marks the HUD pane as pointer-inert', async t => {
+test('only the HUD-owned tmux server configures the HUD pane', async t => {
     const dir = await mkdtemp(join(tmpdir(), 'hud marker '));
     t.after(() => rm(dir, { recursive: true, force: true }));
     const log = join(dir, 'calls');
@@ -54,11 +54,16 @@ esac
     const owned = await paneBackend({ ...base, TMUX: '/tmp/private,1,0',
         HJS_HUD_PRIVATE_TMUX_BIN: join(dir, 'tmux'), HJS_HUD_PRIVATE_TMUX_SOCKET: '/tmp/private' });
     await owned.open(entry, control);
-    assert.match(await readFile(log, 'utf8'), /^set-option -p -t %8 @hjs_hud 1$/m);
+    const calls = await readFile(log, 'utf8');
+    assert.match(calls, /^set-option -p -t %8 @hjs_hud 1$/m);
+    // Every frame clears the screen. Without this, tmux keeps each old frame in the pane's
+    // scrollback and a mouse drag (copy mode) shows them stacked over the live frame.
+    assert.match(calls, /^set-option -p -t %8 scroll-on-clear off$/m);
+    assert.match(calls, /^clear-history -t %8$/m);
     await rm(log);
     const foreign = await paneBackend({ ...base, TMUX: '/tmp/someone-else,1,0' });
     await foreign.open(entry, control);
-    assert.doesNotMatch(await readFile(log, 'utf8'), /@hjs_hud/);
+    assert.doesNotMatch(await readFile(log, 'utf8'), /@hjs_hud|scroll-on-clear|clear-history/);
 });
 
 
@@ -136,12 +141,18 @@ exit 0
     for (const direction of ['Up', 'Down']) {
         assert.ok(commands.some(line => line.startsWith('bind-key -T root Wheel' + direction + 'Pane ')));
     }
-    // The HUD pane never reads the pointer: every root pointer binding checks the pane marker first.
-    for (const key of ['WheelUpPane', 'WheelDownPane', 'MouseDown1Pane', 'MouseDrag1Pane']) {
+    // The HUD pane ignores the wheel, but click and drag must keep selecting and copying its text.
+    for (const key of ['WheelUpPane', 'WheelDownPane']) {
         const line = commands.find(entry => entry.startsWith('bind-key -T root ' + key + ' '));
         assert.ok(line, key);
         assert.ok(line.startsWith('bind-key -T root ' + key + ' if-shell -F -t = "#{@hjs_hud}" "" { '), key);
     }
+    for (const key of ['MouseDown1Pane', 'MouseDrag1Pane']) {
+        const line = commands.find(entry => entry.startsWith('bind-key -T root ' + key + ' '));
+        assert.ok(line, key);
+        assert.ok(!line.includes('@hjs_hud'), key);
+    }
+    assert.ok(commands.includes('bind-key -T copy-mode MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel'));
     assert.equal(binary, candidate);
     assert.equal(recordedSocket, socketArg);
     assert.match(socketArg, /hjs-hud-tmux-.*\/socket$/);

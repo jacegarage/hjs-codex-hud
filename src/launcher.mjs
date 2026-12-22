@@ -123,8 +123,15 @@ export async function paneBackend(env = process.env) {
                         '-t', env.TMUX_PANE, '-l', String(height), '-c', process.cwd(),
                         process.execPath, entry, '_watch', control]);
                     if (!/^%\d+$/.test(surface)) throw new Error('tmux 没有返回 HUD 窗格标识。');
-                    // Only the HUD-owned server carries the pointer-ignore bindings. Never touch another tmux.
-                    if (ownsServer) await run(['set-option', '-p', '-t', surface, '@hjs_hud', '1']).catch(() => {});
+                    if (ownsServer) {
+                        // Only the HUD-owned server is configured here. Never touch another tmux.
+                        // Every frame clears the screen, and tmux would push each old frame into this pane's
+                        // scrollback. Selecting text then shows those frames stacked on the live one.
+                        for (const option of [['@hjs_hud', '1'], ['scroll-on-clear', 'off']]) {
+                            await run(['set-option', '-p', '-t', surface, ...option]).catch(() => {});
+                        }
+                        await run(['clear-history', '-t', surface]).catch(() => {});
+                    }
                     return { surface };
                 },
                 close: surface => run(['kill-pane', '-t', surface]).catch(() => {}),
@@ -149,14 +156,12 @@ export const privateTmuxConfig = [
     ...['root', 'prefix', 'move', 'copy-mode', 'copy-mode-vi'].map(table => 'unbind-key -aq -T ' + table),
     // Mouse reporting belongs to the CLI when requested. Otherwise allow scrollback
     // and selection, with a way back out of copy mode using only the pointer.
-    // The HUD pane (marked @hjs_hud) never reads the pointer, so it ignores wheel,
-    // click and drag instead of entering copy mode or taking focus from the agent.
-    ...[
-        ['WheelUpPane', 'if-shell -F -t = "#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -e -t = }'],
-        ['WheelDownPane', 'send-keys -M'],
-        ['MouseDown1Pane', 'select-pane -t = ; send-keys -M'],
-        ['MouseDrag1Pane', 'if-shell -F -t = "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -M }'],
-    ].map(([key, command]) => 'bind-key -T root ' + key + ' if-shell -F -t = "#{@hjs_hud}" "" { ' + command + ' }'),
+    // The HUD pane (marked @hjs_hud) ignores the wheel. Click and drag keep working there,
+    // so its text can still be selected and copied.
+    'bind-key -T root WheelUpPane if-shell -F -t = "#{@hjs_hud}" "" { if-shell -F -t = "#{||:#{alternate_on},#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -e -t = } }',
+    'bind-key -T root WheelDownPane if-shell -F -t = "#{@hjs_hud}" "" { send-keys -M }',
+    'bind-key -T root MouseDown1Pane { select-pane -t = ; send-keys -M }',
+    'bind-key -T root MouseDrag1Pane if-shell -F -t = "#{||:#{pane_in_mode},#{mouse_any_flag}}" { send-keys -M } { copy-mode -M }',
     ...['copy-mode', 'copy-mode-vi'].flatMap(table => [
         'bind-key -T ' + table + ' WheelUpPane send-keys -X -N 5 scroll-up',
         'bind-key -T ' + table + ' WheelDownPane send-keys -X -N 5 scroll-down',
