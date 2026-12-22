@@ -37,6 +37,30 @@ esac
     assert.equal(await paneBackend({ PATH: dir }), undefined);
 });
 
+test('only the HUD-owned tmux server marks the HUD pane as pointer-inert', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'hud marker '));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const log = join(dir, 'calls');
+    await writeFile(join(dir, 'tmux'), `#!/bin/sh
+printf '%s\\n' "$*" >> "$HUD_TEST_LOG"
+case "$1" in
+    display-message) printf '120 40\\n' ;;
+    split-window) printf '%%8\\n' ;;
+esac
+`, { mode: 0o700 });
+    const base = { PATH: dir, TMUX_PANE: '%7', HUD_TEST_LOG: log };
+    const entry = join(dir, 'entry.mjs');
+    const control = join(dir, 'control.json');
+    const owned = await paneBackend({ ...base, TMUX: '/tmp/private,1,0',
+        HJS_HUD_PRIVATE_TMUX_BIN: join(dir, 'tmux'), HJS_HUD_PRIVATE_TMUX_SOCKET: '/tmp/private' });
+    await owned.open(entry, control);
+    assert.match(await readFile(log, 'utf8'), /^set-option -p -t %8 @hjs_hud 1$/m);
+    await rm(log);
+    const foreign = await paneBackend({ ...base, TMUX: '/tmp/someone-else,1,0' });
+    await foreign.open(entry, control);
+    assert.doesNotMatch(await readFile(log, 'utf8'), /@hjs_hud/);
+});
+
 
 test('private tmux enables mouse forwarding and negotiates extended keys independently', () => {
     assert.match(privateTmuxConfig, /^set -g mouse on$/m);
@@ -111,6 +135,12 @@ exit 0
     }
     for (const direction of ['Up', 'Down']) {
         assert.ok(commands.some(line => line.startsWith('bind-key -T root Wheel' + direction + 'Pane ')));
+    }
+    // The HUD pane never reads the pointer: every root pointer binding checks the pane marker first.
+    for (const key of ['WheelUpPane', 'WheelDownPane', 'MouseDown1Pane', 'MouseDrag1Pane']) {
+        const line = commands.find(entry => entry.startsWith('bind-key -T root ' + key + ' '));
+        assert.ok(line, key);
+        assert.ok(line.startsWith('bind-key -T root ' + key + ' if-shell -F -t = "#{@hjs_hud}" "" { '), key);
     }
     assert.equal(binary, candidate);
     assert.equal(recordedSocket, socketArg);
