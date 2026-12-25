@@ -177,8 +177,14 @@ export const privateTmuxConfig = [
     '',
 ].join('\n');
 
+export function privateConfigFor(env, forwardTitle) {
+    if (!forwardTitle || !(env.CMUX_WORKSPACE_ID || env.CMUX_SURFACE_ID)) return privateTmuxConfig;
+    // Keep the agent title even when the user selects the HUD pane.
+    return privateTmuxConfig + "set -g set-titles-string '#{P:#{?@hjs_hud,,#{pane_title}}}'\nset -g set-titles on\n";
+}
+
 // A private tmux server provides a portable split without touching the user's sessions or config.
-async function launchInTmux(entry, env, restartArgs, binary) {
+async function launchInTmux(entry, env, restartArgs, binary, forwardTitle) {
     const directory = await mkdtemp(join('/tmp', 'hjs-hud-tmux-'));
     const socket = join(directory, 'socket');
     const config = join(directory, 'tmux.conf');
@@ -190,7 +196,7 @@ async function launchInTmux(entry, env, restartArgs, binary) {
         HJS_HUD_PRIVATE_TMUX_BIN: binary, HJS_HUD_PRIVATE_TMUX_SOCKET: socket };
     if (hasTerminfo) childEnv.TERMINFO_DIRS = [terminfo, env.TERMINFO_DIRS, '/usr/share/terminfo'].filter(Boolean).join(':');
     try {
-        await writeFile(config, privateTmuxConfig, { mode: 0o600 });
+        await writeFile(config, privateConfigFor(env, forwardTitle), { mode: 0o600 });
         const command = 'result=$1; shift; : > "$result.started"; "$@"; code=$?; printf "%s\\n" "$code" > "$result"; exit "$code"';
         const child = spawn(binary, ['-S', socket, '-f', config, 'new-session', '-c', process.cwd(),
             '/bin/sh', '-c', command, 'hjs-hud', result, process.execPath, entry, ...restartArgs],
@@ -216,7 +222,7 @@ function childStatus(child) {
     });
 }
 
-export async function launch(entry, { binary, env, argsFor, metadata = {}, split, isolated = false, restartArgs = process.argv.slice(2) }) {
+export async function launch(entry, { binary, env, argsFor, metadata = {}, split, forwardTitle = false, isolated = false, restartArgs = process.argv.slice(2) }) {
     const preference = env.HJS_HUD_PANE_BACKEND ?? 'auto';
     if (!['auto', 'native', 'inline'].includes(preference)) {
         throw new Error('HJS_HUD_PANE_BACKEND 必须为 auto、native 或 inline。');
@@ -231,7 +237,7 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
                 console.error('HUD: ' + error.message);
             }
             if (tmux && await tmuxSupportsKitty(tmux)) {
-                const status = await launchInTmux(entry, env, restartArgs, tmux);
+                const status = await launchInTmux(entry, env, restartArgs, tmux, forwardTitle);
                 if (status !== undefined) return status;
             } else {
                 console.error('HUD: 未找到支持完整 Kitty 键盘协议的 tmux，尝试终端原生分屏。');

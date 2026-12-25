@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.5.6
+
+- 在 cmux 中使用 Codex 专用 tmux 分屏时，标签和侧栏会跟随 Codex 会话改名。切换到 HUD 窗格时仍显示 Codex 标题。升级后重新打开分屏生效，无需重装 tmux。
+
+### 选择安装包
+
+| 附件 | 用途与安装方式 |
+|---|---|
+| `hjs-codex-hud-0.5.6.tgz` | 两种 Mac 架构通用。使用 Codex 时执行 `npm install -g ./hjs-codex-hud-0.5.6.tgz`。 |
+| `hjs-antigravity-hud-0.5.6.tgz` | 两种 Mac 架构通用。使用 Antigravity 时执行 `npm install -g ./hjs-antigravity-hud-0.5.6.tgz`。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac 可选分屏组件。运行 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选分屏组件。运行同一安装命令自动选择，两个 HUD 共用。 |
+| `SHA256SUMS.txt` | 两种架构共用的校验清单，无需安装。下载全部四个包后运行 `shasum -a 256 -c SHA256SUMS.txt`。 |
+
 ## 0.5.5
 
 - 修复 HUD 专用分屏里按住鼠标拖动时，HUD 窗格画面错乱、多份旧状态栏叠在一起的问题。原因是 HUD 每次刷新都会清屏，tmux 默认把每一帧旧画面推进该窗格的历史，拖动进入复制模式后就把这些旧画面显示出来。HUD 窗格现在不再把清屏的内容存入历史，拖动选择和复制保持可用。

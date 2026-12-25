@@ -132,7 +132,7 @@ async function main(args) {
     const env = { ...process.env, CODEX_HOME: codexHome(), HJS_CODEX_HUD_LAUNCHER: '1' };
     const manualPane = pane && env.HJS_CODEX_HUD_NO_SPLIT === '1';
     return launch(entry, {
-        binary, env, argsFor: directory => ['--no-daemon', ...((directory || manualPane) ? [] : footerArgs(entry)), ...flags],
+        binary, env, forwardTitle: true, argsFor: directory => ['--no-daemon', ...((directory || manualPane) ? [] : footerArgs(entry)), ...flags],
         metadata: { home: env.CODEX_HOME, codex: binary }, split: pane && !manualPane,
     });
 

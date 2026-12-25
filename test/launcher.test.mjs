@@ -3,8 +3,19 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, paneBackend, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
+import { launch, paneBackend, privateConfigFor, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
 import { configureTmux } from '../src/tmux-setup.mjs';
+
+test('only opted-in cmux splits forward the non-HUD title', () => {
+    assert.equal(privateConfigFor({}, true), privateTmuxConfig);
+    for (const key of ['CMUX_WORKSPACE_ID', 'CMUX_SURFACE_ID']) {
+        const env = { [key]: 'test' };
+        assert.equal(privateConfigFor(env, false), privateTmuxConfig);
+        const config = privateConfigFor(env, true);
+        assert.ok(config.includes("set -g set-titles-string '#{P:#{?@hjs_hud,,#{pane_title}}}'"));
+        assert.match(config, /^set -g set-titles on$/m);
+    }
+});
 
 // The existing tmux session is identified by its pane ID. Commands use argv
 // rather than shell interpolation, even if the watcher path contains spaces.
