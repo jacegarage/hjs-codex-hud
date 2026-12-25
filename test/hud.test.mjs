@@ -24,6 +24,16 @@ async function temp(t) {
     return realpath(directory);
 }
 
+test('absolute times share the Beijing year, seconds and offset at midnight', () => {
+    const { data, now } = demoSession();
+    data.session.startedAt = new Date('2025-12-31T16:00:01Z');
+    data.usage.quotas.get(10080).reset = new Date('2025-12-31T15:59:59Z');
+    const lines = buildRows(data, { columns: 180, theme: E4B, now });
+    const text = paint(lines, { theme: E4B, ansi: false });
+    assert.ok(text.includes('开始 2026-01-01 00:00:01 CST (UTC+8)'));
+    assert.ok(text.includes('重置 2025-12-31 23:59:59 CST (UTC+8)'));
+});
+
 test('renders a clean first-run preview with the reference grouping', () => {
     const { data, now } = demoSession();
     const lines = buildRows(data, { columns: 118, theme: E4B, now });

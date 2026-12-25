@@ -105,12 +105,12 @@ function populate(target) {
       row(text('为示例项目整理会话状态和进度条', 'project')),
       row('idle · 审批 on-request · 沙箱 workspace-write · auto_review │ ⏱️ ', text('24m','branch'), ' │ ', text('ChatGPT Plus','project')),
       row(text('上下文 ',ctxColor), meter(context,10,ctxColor), text(' '+context+'%',ctxColor), ' │ ',
-          text('周额度 ',usageColor), meter(usage,10,usageColor), text(' '+usage+'%（重置 01-10 21:50）',usageColor)),
+          text('周额度 ',usageColor), meter(usage,10,usageColor), text(' '+usage+'%（重置 2026-01-10 21:50:00 CST (UTC+8)）',usageColor)),
       row('缓存命中 ', text(high?'61.0%':'87.1%','context')),
       row('内存 ', meter(memory,6,memColor), text(' '+memory+(high?'% (29 GB/32 GB)':'% (17 GB/32 GB)'),memColor)),
       row(text('2','branch'), ' AGENTS.md │ ', text('4','branch'), ' MCP'),
       row(tools?'◐ 执行命令 │ ✓ 读取文件 ×4 │ ✓ 搜索 ×1':'✓ 读取项目文档 ×4'),
-      row('开始 ', text('2026-01-07 12:01','branch'), ' │ 上次回复 ', text('18s 前','branch')),
+      row('开始 ', text('2026-01-07 12:01:00 CST (UTC+8)','branch'), ' │ 上次回复 ', text('18s 前','branch')),
       row('Token ', text('38.6k','project'), ' │ 输入 ', text('31.0k','branch'), ' │ 缓存 ', text('27.0k','branch'), ' │ 输出 ', text('7.6k','branch'))
     );
 }

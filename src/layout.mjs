@@ -95,10 +95,13 @@ function elapsed(ms) {
     return hours + 'h ' + minutes % 60 + 'm';
 }
 
-const two = n => String(n).padStart(2, '0');
+const beijing = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
 
 function dateTime(date) {
-    return `${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+    return Number.isFinite(+date) ? beijing.format(date) + ' CST (UTC+8)' : '—';
 }
 
 function meter(value, width, color, style) {
@@ -204,8 +207,16 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
 
     if (memory && Number.isFinite(memory.percent)) {
         const [percent, color] = [memory.percent, usageColor(memory.percent)];
-        add([run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color, theme.barStyle),
-            run(' ' + percent + '% (' + formatBytes(memory.used) + '/' + formatBytes(memory.total) + ')', color)]);
+        const ram = [run('内存 ', theme.label), meter(percent, Math.min(6, barWidth), color, theme.barStyle),
+            run(' ' + percent + '% (' + formatBytes(memory.used) + '/' + formatBytes(memory.total) + ')', color)];
+        // Keep a second quota timestamp without adding another row for memory.
+        const last = rows.at(-1);
+        if (!compact && metersEnd - stateEnd > 1 && rows.length === metersEnd &&
+            widthOf(last) + separator.width + widthOf(ram) <= columns) {
+            last.push(separator, ...ram);
+        } else {
+            add(ram);
+        }
     }
 
     add(...[[config.instructions, 'AGENTS.md'], [config.mcp, 'MCP'], [config.hooks, '钩子']]
@@ -224,7 +235,7 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
     }
 
     add(
-        session.startedAt ? field('开始', session.startedAt.getFullYear() + '-' + dateTime(session.startedAt)) : [],
+        session.startedAt ? field('开始', dateTime(session.startedAt)) : [],
         session.lastReplyAt ? field('上次回复', elapsed(now - session.lastReplyAt) + ' 前') : [],
     );
 

@@ -68,7 +68,7 @@ export async function runSessionHook(entry, stream = process.stdin, env = proces
     }
 
     if (env.HJS_CODEX_HUD_NO_SPLIT === '1') return;
-    const backend = await paneBackend(env);
+    const backend = await paneBackend(env, env.HJS_HUD_PANE_BACKEND ?? 'native');
     if (!backend) return;
     const pane = await backend.open(entry, file);
     try {

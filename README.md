@@ -2,7 +2,7 @@
 
 **在终端里查看 Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
 
-两个安装包共用布局、主题、进度条和窗格渲染。自动分屏入口优先使用支持完整 Kitty 键盘协议的 tmux，必要时回退至终端原生分屏或 Agent 内嵌状态栏。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
+两个安装包共用布局、主题、进度条和窗格渲染。自动分屏入口优先使用支持完整 Kitty 键盘协议的 tmux，不可用时直接使用 Agent 内嵌状态栏。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-codex-hud/releases)
 
@@ -24,6 +24,7 @@
 
 - **当前会话**：模型和推理强度、项目、Git 分支与改动数量、标题、审批、沙箱及套餐。
 - **用量**：上下文、5 小时和周额度、刷新时间、缓存命中、内存、输入和输出 Token。
+- **时间**：开始和额度重置时刻采用北京时间，如 `2026-01-07 12:01:00 CST (UTC+8)`。经过时长仍以相对时间显示。
 - **活动**：工具调用、待办、指令文件与配置计数、开始时间和上次回复。只在会话提供相应数据时显示。
 
 标题可以随窗格宽度折行。文字模式保留状态、百分比和字符进度条。
@@ -50,12 +51,12 @@
 
 在 cmux 中使用 Codex 专用 tmux 分屏时，标签和侧栏会跟随 Codex 会话改名。切换到 HUD 窗格时仍显示 Codex 标题。升级后重新打开分屏生效，无需重装 tmux。
 
-0.5.6 的两个包均从 GitHub Releases 分发。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+下方 0.5.7 的安装命令适用于对应标签发布后。已发布的版本见 [GitHub Releases](https://github.com/jacegarage/hjs-codex-hud/releases)。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-codex-hud-0.5.6.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
-| `hjs-antigravity-hud-0.5.6.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
+| `hjs-codex-hud-0.5.7.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
+| `hjs-antigravity-hud-0.5.7.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
 
 以下两份可选附件专用于缺少完整 Kitty 键盘协议的 tmux，选择与你的 Mac 架构一致的一个即可。它们不是 HUD 安装包，由 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择并验证 SHA-256。
 
@@ -69,16 +70,16 @@
 
 ```sh
 # Codex
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.6-hubery/hjs-codex-hud-0.5.6.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.7-hubery/hjs-codex-hud-0.5.7.tgz
 cxhud inline
 
 # Antigravity
-npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.6-hubery/hjs-antigravity-hud-0.5.6.tgz
+npm install -g https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.7-hubery/hjs-antigravity-hud-0.5.7.tgz
 aghud install
 agy
 ```
 
-也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.6-hubery/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
+也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-codex-hud/releases/download/v0.5.7-hubery/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_CODEX_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 
@@ -129,7 +130,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 | 装完后得到什么 | Shell 中可运行的 `cxhud` 命令，Homebrew 会安装 Node.js | Codex 中的 HJS HUD Skill、会话钩子和随包程序，需要已有 Node.js 22+ |
 | 启用方式 | 旧版 0.3.2 用 `cxhud`，新版独立模式用 `cxhud pane` | 打开 `codex --no-daemon`，在 `/hooks` 审查并信任两个 HUD 钩子，然后开始或恢复会话 |
 | 何时连接 HUD | 启动器打开窗口或登记会话。Codex 会话日志就绪后开始显示实时数据 | 由 `SessionStart` 绑定当前会话。新会话通常在首次交互时连接 |
-| 自动分屏 | cmux 或 tmux；普通终端自动启动临时 tmux | 已信任的会话钩子在 cmux 或现有 tmux 内分屏 |
+| 自动分屏 | 使用已有 tmux 或创建专用 tmux，失败时内嵌 | 已信任的会话钩子在 cmux 或现有 tmux 内分屏 |
 | 普通终端如何显示 | 另开一个 shell，在同一目录运行 `cxhud watch` | 让 Codex 给出插件内的 `watch` 命令，在第二个 shell 的同一目录运行 |
 | 怎么换主题 | 用 `cxhud theme list` 查编号，再运行 `cxhud theme set B2b light` | 对 Codex 说「把 HJS HUD 改成浅色橙柚薄荷」，Skill 调用插件自带的主题命令 |
 | 退出后 | 启动器收回本次 HUD 窗格，独立 `watch` 随会话结束 | `SessionEnd` 回收对应 HUD，独立 `watch` 随会话结束 |
@@ -140,7 +141,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
 2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。在会话日志产生前先显示本机信息和配置预览，当前会话用量待日志就绪后显示。
-3. 自动分屏优先使用具备完整 Kitty 键盘协议支持的私有 tmux，自动设置下方 HUD 高度（宽屏 12 行，窄屏 16 行），退出后回收。已在 tmux 中时，使用对应已有会话连接，避免嵌套。若新建私有服务器不可用，则回退到支持自动调整高度的终端原生分屏（当前为 cmux），再次失败时使用内嵌状态栏。Warp 的原生自动布局仍只支持等分，故不可自动缩成小 HUD；用户可手动创建原生分屏并调整高度。内嵌模式显式入口为 `cxhud inline` 或 `aghud inline`。
+3. 自动分屏优先使用具备完整 Kitty 键盘协议支持的私有 tmux，自动设置下方 HUD 高度（宽屏 12 行，窄屏 16 行），退出后回收。已在 tmux 中时，使用对应已有会话连接，避免嵌套。专用 tmux 不可用时直接使用内嵌状态栏。Warp 的原生自动布局仍只支持等分，故不可自动缩成小 HUD；用户可手动创建原生分屏并调整高度。内嵌模式显式入口为 `cxhud inline` 或 `aghud inline`。
    HUD 自动创建的专用 tmux 禁用所有 tmux 键盘快捷键，保留鼠标选择和复制。Agent 窗格可以滚动，HUD 窗格不响应滚轮。单按 Control+B 即可向左移动一格。已有的个人 tmux 保留原来的前缀和快捷键。升级后重新打开 HUD 分屏即可生效。
 4. 新电脑若安装的 tmux 不支持完整 Kitty 键盘协议，会自动回退，避免按键丢失。需要 tmux 分屏时，可使用下面的安装入口。只修改 HUD 自身的二进制选择，不覆盖系统 tmux：
 
@@ -152,7 +153,7 @@ cxhud tmux install --source  # 可选，按固定上游源码构建
 
 `tmux install` / `tmux install --source` 优先采用支持协议的系统 tmux，否则从 [tmux 上游正在评审的 PR #5615](https://github.com/tmux/tmux/pull/5615) 固定提交构建私有版本。需要 Xcode Command Line Tools 和 Homebrew；若缺少依赖，先执行 `brew install autoconf automake pkgconf libevent ncurses utf8proc jemalloc`。源码构建需要网络与编译工具；不在普通启动或安装 HUD 包的过程中执行下载。`aghud tmux` 使用同样入口和配置。待 tmux 官方版本提供相同协议支持后，可执行 `cxhud tmux reset` 恢复系统二进制，再用 `cxhud tmux status` 核验。若现有会话仍在未修复的外部 tmux 内，HUD 无法改变该父服务器的键盘协议。
 
-临时选择回退模式可设置 `HJS_HUD_PANE_BACKEND=native`（原生分屏优先）或 `HJS_HUD_PANE_BACKEND=inline`（内嵌状态栏）。需要手动使用 Warp 原生分屏时，上方运行 `HJS_CODEX_HUD_NO_SPLIT=1 cxhud pane`，在下方同目录运行 `cxhud watch`，再拖动 Warp 分隔线调整高度。
+运行 `cxhud doctor` 或 `aghud doctor` 查看分屏策略。默认 `tmux`，如需在 tmux 失败后尝试 cmux 原生分屏，请设置 `HJS_HUD_PANE_BACKEND=auto`。也可设置 `HJS_HUD_PANE_BACKEND=native`（原生分屏优先）或 `HJS_HUD_PANE_BACKEND=inline`（内嵌状态栏）。需要手动使用 Warp 原生分屏时，上方运行 `HJS_CODEX_HUD_NO_SPLIT=1 cxhud pane`，在下方同目录运行 `cxhud watch`，再拖动 Warp 分隔线调整高度。
 
 ### Codex 插件入口
 
@@ -164,7 +165,7 @@ cxhud tmux install --source  # 可选，按固定上游源码构建
 
 | 终端 | HUD 启动方式 | 显示方式 |
 |---|---|---|
-| cmux | 自动分屏 | E4b 渐变与绘制进度条 |
+| cmux | 默认使用 tmux，原生分屏可选 | E4b 渐变与绘制进度条 |
 | 已有 tmux | 自动打开下方窗格 | 文字与字符进度条 |
 | Warp、iTerm2、Ghostty、macOS Terminal 等 | 完整 Kitty tmux 优先；不可用时内嵌，插件可手动连接 | 文字与字符进度条 |
 

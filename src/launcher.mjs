@@ -102,8 +102,32 @@ export async function tmuxSupportsKitty(binary) {
     }
 }
 
+export function panePreference(env = process.env) {
+    const policy = env.HJS_HUD_PANE_BACKEND ?? 'tmux';
+    if (!['tmux', 'auto', 'native', 'inline'].includes(policy)) {
+        throw new Error('HJS_HUD_PANE_BACKEND 必须为 tmux、auto、native 或 inline。');
+    }
+    return policy;
+}
+
+export async function paneDiagnostics(env = process.env) {
+    const policy = panePreference(env);
+    const [backend, binary] = await Promise.all([paneBackend(env, policy), privateTmuxExecutable(env)]);
+    return [
+        ['分屏策略', policy], ['当前可用分屏接口', backend?.name],
+        ['HUD 专用 tmux', binary], ['tmux 完整 Kitty 键盘协议', await tmuxSupportsKitty(binary)],
+    ];
+}
+
+export function printDiagnostics(entries) {
+    for (const [label, present] of entries) {
+        console.log((present ? '✓ ' : '– ') + label + (typeof present === 'string' ? ' ' + present : ''));
+    }
+}
+
 // Existing multiplexers control only the pane in which the assistant was started.
-export async function paneBackend(env = process.env) {
+export async function paneBackend(env = process.env, policy = panePreference(env)) {
+    if (policy === 'inline') return;
     if (env.TMUX && /^%\d+$/.test(env.TMUX_PANE ?? '')) {
         const ownsServer = env.HJS_HUD_PRIVATE_TMUX_SOCKET === env.TMUX.split(',')[0];
         const selected = ownsServer && env.HJS_HUD_PRIVATE_TMUX_BIN;
@@ -138,6 +162,7 @@ export async function paneBackend(env = process.env) {
             };
         }
     }
+    if (policy === 'tmux') return;
     const { CMUX_WORKSPACE_ID: workspace, CMUX_SURFACE_ID: source } = env;
     const binary = workspace && source && await cmuxExecutable(env);
     if (binary) return {
@@ -205,10 +230,10 @@ async function launchInTmux(entry, env, restartArgs, binary, forwardTitle) {
         const exit = await readFile(result, 'utf8').catch(() => undefined);
         if (exit !== undefined) return Number(exit.trim());
         if (await readFile(started, 'utf8').catch(() => undefined) !== undefined) return status || 1;
-        console.error('HUD: tmux 未能启动 Agent，尝试终端原生分屏。');
+        console.error('HUD: tmux 未能启动 Agent，尝试备用显示方式。');
     } catch (error) {
         if (await readFile(started, 'utf8').catch(() => undefined) !== undefined) throw error;
-        console.error('HUD: tmux 启动失败，尝试终端原生分屏：' + error.message);
+        console.error('HUD: tmux 启动失败，尝试备用显示方式：' + error.message);
     } finally {
         await exec(binary, ['-S', socket, 'kill-server'], { timeout: 4000 }).catch(() => {});
         await rm(directory, { recursive: true, force: true });
@@ -223,13 +248,10 @@ function childStatus(child) {
 }
 
 export async function launch(entry, { binary, env, argsFor, metadata = {}, split, forwardTitle = false, isolated = false, restartArgs = process.argv.slice(2) }) {
-    const preference = env.HJS_HUD_PANE_BACKEND ?? 'auto';
-    if (!['auto', 'native', 'inline'].includes(preference)) {
-        throw new Error('HJS_HUD_PANE_BACKEND 必须为 auto、native 或 inline。');
-    }
+    const preference = panePreference(env);
     let backend;
     if (split && preference !== 'inline') {
-        if (!env.TMUX && preference === 'auto') {
+        if (!env.TMUX && ['tmux', 'auto'].includes(preference)) {
             let tmux;
             try {
                 tmux = await privateTmuxExecutable(env);
@@ -240,12 +262,12 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
                 const status = await launchInTmux(entry, env, restartArgs, tmux, forwardTitle);
                 if (status !== undefined) return status;
             } else {
-                console.error('HUD: 未找到支持完整 Kitty 键盘协议的 tmux，尝试终端原生分屏。');
+                console.error('HUD: 未找到支持完整 Kitty 键盘协议的 tmux，尝试备用显示方式。');
             }
         }
         // An existing tmux owns this terminal. Never start a nested private server.
         try {
-            backend = await paneBackend(env);
+            backend = await paneBackend(env, preference);
         } catch (error) {
             console.error('HUD: 无法连接终端分屏接口：' + error.message);
         }

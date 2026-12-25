@@ -1,10 +1,44 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, paneBackend, privateConfigFor, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
+import { launch, paneBackend, panePreference, privateConfigFor, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
 import { configureTmux } from '../src/tmux-setup.mjs';
+
+test('both doctor commands report the default and explicit policies', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'hud-doctor-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    for (const entry of ['cxhud', 'aghud']) {
+        const cli = fileURLToPath(new URL('../bin/' + entry + '.mjs', import.meta.url));
+        for (const policy of [undefined, 'inline']) {
+            const env = { HOME: dir, PATH: dir, HJS_CODEX_HUD_CODEX_BIN: process.execPath };
+            if (policy) env.HJS_HUD_PANE_BACKEND = policy;
+            let output;
+            try {
+                output = execFileSync(process.execPath, [cli, 'doctor'], { env, encoding: 'utf8' });
+            } catch (error) {
+                // Codex doctor reports unsupported platforms on the Linux packaging runner.
+                if (entry !== 'cxhud' || process.platform === 'darwin' || error.status !== 1) throw error;
+                output = error.stdout;
+            }
+            assert.ok(output.includes('分屏策略 ' + (policy ?? 'tmux')));
+        }
+    }
+});
+
+test('prefer tmux by default and allow native cmux only on request', async () => {
+    const env = { CMUX_WORKSPACE_ID: 'w', CMUX_SURFACE_ID: 's', CMUX_BUNDLED_CLI_PATH: process.execPath, PATH: '' };
+    assert.equal(panePreference(env), 'tmux');
+    assert.equal(await paneBackend(env), undefined);
+    for (const mode of ['auto', 'native']) {
+        assert.equal((await paneBackend({ ...env, HJS_HUD_PANE_BACKEND: mode })).name, 'cmux');
+    }
+    assert.equal(await paneBackend({ ...env, HJS_HUD_PANE_BACKEND: 'inline' }), undefined);
+    assert.throws(() => panePreference({ HJS_HUD_PANE_BACKEND: 'bad' }));
+});
 
 test('only opted-in cmux splits forward the non-HUD title', () => {
     assert.equal(privateConfigFor({}, true), privateTmuxConfig);
@@ -178,7 +212,8 @@ test('old tmux falls back to an embedded status line without relaunching the age
     const log = join(dir, 'calls');
     await writeFile(tmux, '#!/bin/sh\nexit 1\n', { mode: 0o700 });
     await writeFile(agent, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HUD_TEST_LOG"\n', { mode: 0o700 });
-    const env = { PATH: dir, XDG_CONFIG_HOME: dir, HUD_TEST_LOG: log };
+    const env = { PATH: dir, XDG_CONFIG_HOME: dir, HUD_TEST_LOG: log,
+        CMUX_WORKSPACE_ID: 'w', CMUX_SURFACE_ID: 's', CMUX_BUNDLED_CLI_PATH: agent };
     const code = await launch('/fake/entry.mjs', { binary: agent, env, split: true,
         argsFor: directory => [directory ? 'separate' : 'inline'], restartArgs: ['pane'] });
     assert.equal(code, 0);

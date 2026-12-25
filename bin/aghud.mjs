@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { paneDiagnostics, printDiagnostics } from '../src/launcher.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { antigravitySession, demoAntigravity, readStatus } from '../src/antigravity.mjs';
@@ -47,11 +48,12 @@ async function status(args, demo, socket) {
 }
 
 async function main([command, ...args]) {
+    if (command === 'doctor') return printDiagnostics(await paneDiagnostics());
     if (command === 'bind') return bindWorktree(process.cwd(), terminalKey() ?? null);
     if (command === '--version' || command === '-v') return console.log(version);
     if (['--help', '-h', 'help'].includes(command)) {
         return console.log('HJS Agent HUD · Antigravity CLI ' + version +
-            '\naghud preview [--plain] [--columns N]\naghud bind\naghud install | uninstall\naghud [pane] [agy 参数]\naghud inline [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import\naghud tmux status | install | use | reset');
+            '\naghud doctor\naghud preview [--plain] [--columns N]\naghud bind\naghud install | uninstall\naghud [pane] [agy 参数]\naghud inline [agy 参数]\naghud status [--plain]\naghud theme list | show | set | import\naghud tmux status | install | use | reset');
     }
     if (!command || command === 'pane') return launchAgy(fileURLToPath(import.meta.url), args);
     if (command === 'inline') return launchAgy(fileURLToPath(import.meta.url), args, false);

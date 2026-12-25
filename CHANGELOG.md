@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.5.7
+
+- 两端启动器默认复用现有 tmux，或创建专用 tmux。不可用时直接切换到内嵌状态栏。可显式指定 auto 保留原生分屏回退。
+- cxhud doctor 与 aghud doctor 均显示分屏策略。开始和额度重置时刻统一按北京时间显示到秒，包含时区。
+- 重新打开分屏即可生效，不需要额外的日历组件。
+
+### 选择安装包
+
+| 附件 | 用途与安装方式 |
+|---|---|
+| `hjs-codex-hud-0.5.7.tgz` | 两种 Mac 架构通用。使用 Codex 时执行 `npm install -g ./hjs-codex-hud-0.5.7.tgz`。 |
+| `hjs-antigravity-hud-0.5.7.tgz` | 两种 Mac 架构通用。使用 Antigravity 时执行 `npm install -g ./hjs-antigravity-hud-0.5.7.tgz`。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac 可选分屏组件。运行 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选分屏组件。运行同一安装命令自动选择，两个 HUD 共用。 |
+| `SHA256SUMS.txt` | 两种架构共用的校验清单，无需安装。下载全部四个包后运行 `shasum -a 256 -c SHA256SUMS.txt`。 |
+
 ## 0.5.6
 
 - 在 cmux 中使用 Codex 专用 tmux 分屏时，标签和侧栏会跟随 Codex 会话改名。切换到 HUD 窗格时仍显示 Codex 标题。升级后重新打开分屏生效，无需重装 tmux。
