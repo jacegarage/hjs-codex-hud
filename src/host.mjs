@@ -1,4 +1,4 @@
-import { workspaceStatus, flowStatus, remoteStatus } from './branches.mjs';
+import { taskView, workspaceStatus, flowStatus, remoteStatus } from './branches.mjs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { constants, statSync } from 'node:fs';
@@ -27,7 +27,7 @@ export async function cmuxExecutable(env = process.env) {
         ?? (env.CMUX_BUNDLED_CLI_PATH ? executable(env.CMUX_BUNDLED_CLI_PATH, env.PATH) : undefined);
 }
 
-function parseGitStatus(text) {
+export function parseGitStatus(text, changes) {
     const [head, ...files] = text.split('\0');
     const status = { branch: head.slice(3).replace(/^(No commits yet on |Initial commit on )/, '').split('...')[0] };
     if (!status.branch) return undefined;
@@ -37,18 +37,26 @@ function parseGitStatus(text) {
         if (xy.length < 2) continue;
         const type = /^(?:AA|DD|.U|U.)$/.test(xy) ? 'U' : xy === '??' ? '?' : xy.includes('D') ? '-' : xy.includes('A') ? '+' : '!';
         counts[type] = (counts[type] ?? 0) + 1;
+        if (changes) {
+            // One path, one category. In a rename -z lists the destination first.
+            const key = type === 'U' ? 'U' : xy === '??' ? '??' :
+                ['R','C','D','A','T','M'].find(k=>xy.includes(k)) ?? 'M';
+            changes.counts[key] = (changes.counts[key] ?? 0) + 1;
+            const names = key === 'U' ? changes.conflicts : changes.names;
+            if (names.length < 2) names.push(files[i].slice(3).replace(/\/$/,'').split('/').pop());
+        }
         if (/[RC]/.test(xy)) i += 1;
     }
     status.counts = counts;
     return status;
 }
 
-export async function gitForProject(cwd) {
+export async function gitForProject(cwd, changes) {
     if (!cwd || !isAbsolute(cwd)) return undefined;
     try {
         const { stdout } = await exec('git', ['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--branch'],
             { cwd, timeout: 800, maxBuffer: 4 * MIB });
-        return parseGitStatus(stdout);
+        return parseGitStatus(stdout, changes);
     } catch {
         return undefined;
     }
@@ -127,7 +135,8 @@ async function sessionStatus({ cwd, id, key = hudKey(id), treeHints = [] }, chec
                 const dir = resolve(path);
                 const tree = trees.find(t => dir === t.root || dir.startsWith(t.root + '/'));
                 if (!tree || await realpath(tree.root).catch(() => '') !== tree.root) continue;
-                const status = await gitForProject(tree.root);
+                checkouts.changes = {counts:{},names:[],conflicts:[]};
+                const status = await gitForProject(tree.root,checkouts.changes);
                 if (!status) return undefined;
                 return { ...status, worktree: tree.root,
                     branch: tree.detached ? '@' + tree.head.slice(0, 8) : status.branch };
@@ -159,7 +168,7 @@ export async function memoryForHost() {
 }
 
 // Opt in per repository. A session receipt is a display hint, never proof of integration.
-async function branchPanel(cwd, key, status, checkouts) {
+async function branchPanel(cwd, key, status, {all:checkouts, changes}) {
     const common = await gitDir(cwd, '--git-common-dir');
     const prefix = (await exec('git',['config','--local','--get','hjs.hudPrefix'], {cwd,timeout:800})).stdout.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) return;
@@ -178,7 +187,7 @@ async function branchPanel(cwd, key, status, checkouts) {
     const workspace = async name => {
         if (!checkouts) return '? 未核实';
         const matches = checkouts.filter(t => t.branch === name);
-        if (!matches.length) return '无工作区';
+        if (!matches.length) return '—';
         if (matches.length !== 1 || matches[0].stale) return '? 未核实';
         const root = matches[0].root;
         if (await realpath(root).catch(()=>null) !== root) return '? 未核实';
@@ -217,13 +226,14 @@ async function branchPanel(cwd, key, status, checkouts) {
     const [back, publish] = await Promise.all([task ? compare(task,development,'交回') : '—',
         compare(development,stable,'交付')]);
     const cache = remoteStatus(stable.id, remote, mirror);
-    return {task, development, stable, back, publish, cache};
+    const current = active ? {...(task.id ? taskView(task,development,changes) : task), linked:true} : task;
+    return {task:current, development, stable, back, publish, cache};
 }
 
 export async function gitForSession(options) {
     const checkouts = {};
     const status = await sessionStatus(options, checkouts);
     if (!status) return status;
-    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status, checkouts.all).catch(()=>undefined);
+    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status, checkouts).catch(()=>undefined);
     return panel ? {...status, panel} : status;
 }

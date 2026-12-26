@@ -94,7 +94,10 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     const read = async id=>(await gitForSession({cwd:repo,id})).panel;
     const initial = await read('empty');
     assert.equal(initial.back,'—');
-    assert.equal(initial.development.state,'无工作区');
+    git('switch','-q','-c','demo/fix/in-place');
+    assert.equal((await read('empty')).task,undefined);
+    git('switch','-q','demo/main');
+    assert.equal(initial.development.state,'—');
     assert.equal(initial.stable.state,'无改动');
     const devTree = join(root,'development');
     git('worktree','add','-q',devTree,'demo/dev');
@@ -105,8 +108,14 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     git('worktree','remove',devTree);
     git('worktree','add','-q','-b','demo/fix/demo-测试-123456',tree);
     await bindWorktree(tree,hudKey('active'));
+    assert.equal((await read('active')).task.state,'已就绪');
+    assert.equal((await read('active')).task.linked,true);
+    writeFileSync(join(tree,'draft'),'example');
+    assert.equal((await read('active')).task.detail,'??1 · draft');
+    git('-C',tree,'add','draft');
+    assert.equal((await read('active')).task.detail,'A1 · draft');
     git('-C',tree,'commit','--allow-empty','-qm','恢复音量控制 📌','--no-gpg-sign');
-    assert.equal((await read('active')).back,'待交回 1 笔');
+    assert.equal((await read('active')).back,'↑1 待交回');
     assert.equal((await read('other')).task,undefined);
     const head = git('-C',tree,'rev-parse','HEAD');
     git('branch','-f','demo/dev',head);
@@ -114,7 +123,7 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     writeFileSync(join(repo,'.git','hjs-hud-last-'+hudKey('active')),JSON.stringify({head,branch:'demo/fix/demo-测试-123456'}));
     const panel = await read('active');
     assert.equal(panel.back,'✓ 已交回');
-    assert.equal(panel.publish,'待交付 1 笔');
+    assert.equal(panel.publish,'↑1 待交付');
     assert.equal(panel.cache,'? 未核实');
     for (const cols of [32,48,64,80,96,120,160]) {
         const rows = branchRows(panel,cols,E4B,new Date());
@@ -156,10 +165,10 @@ test('保留任意原始提交标题，只有列宽不足才截断', async ()=>{
 
 test('冲突只计冲突项，双向分叉、回执和缓存分别核对',async()=>{
     const {workspaceStatus,flowStatus,remoteStatus}=await import('../src/branches.mjs');
-    assert.equal(workspaceStatus({counts:{U:2,'?':3}}),'! 冲突 2 项');
-    assert.equal(flowStatus('交回',1,2,true),'! 分叉 任务独有 1 · 开发独有 2');
-    assert.equal(flowStatus('交回',1,0,true),'待交回 1 笔');
-    assert.equal(flowStatus('交付',0,3),'主线领先 3 笔');
+    assert.equal(workspaceStatus({counts:{U:2,'?':3}}),'! 冲突 2');
+    assert.equal(flowStatus('交回',1,2,true),'↑1 ↓2 分叉');
+    assert.equal(flowStatus('交回',1,0,true),'↑1 待交回');
+    assert.equal(flowStatus('交付',0,3),'↓3 落后');
     assert.equal(remoteStatus('a','b',null),'! 与主线不同');
     assert.equal(remoteStatus('a','b','a'),'! 两条远端记录不同');
     assert.equal(remoteStatus('a','a','a'),'与主线一致');
@@ -167,4 +176,34 @@ test('冲突只计冲突项，双向分叉、回执和缓存分别核对',async(
 
 test('离线预览的场景、配色与终端布局同步',()=>{
     execFileSync(process.execPath,['scripts/preview.mjs','--check']);
+});
+
+test('Git 双列状态按路径计数，重命名取新名，冲突覆盖七种组合',async()=>{
+    const {parseGitStatus}=await import('../src/host.mjs');
+    const changes={counts:{},names:[],conflicts:[]};
+    const fields=['## demo/dev','R  src/new.mjs','old.mjs','MM doc.md','?? dir/','A  a',' D b','C  to','from',' T file',
+        ...['DD','AU','UD','UA','DU','AA','UU'].map(code=>code+' path/'+code)];
+    parseGitStatus(fields.join('\0')+'\0',changes);
+    assert.deepEqual(changes,{counts:{R:1,M:1,'??':1,A:1,D:1,C:1,T:1,U:7},names:['new.mjs','doc.md'],conflicts:['DD','AU']});
+});
+
+test('各阶段保留方向、列宽和两个汉字的角色，回收时保留开发角色',async()=>{
+    const {branchRows}=await import('../src/layout.mjs');
+    const {demoGit,scenarios}=await import('../src/branch-demo.mjs');
+    for(const key of Object.keys(scenarios)){
+        const {panel}=demoGit(key);
+        if(!panel) continue;
+        for(const width of [32,38,56,80,100,160]){
+            const lines=branchRows(panel,width,E4B,new Date(2026,0,7,12,25));
+            assert.ok(lines.every(line=>line.reduce((w,r)=>w+r.width,0)<=width));
+            assert.deepEqual(lines.slice(0,3).map(row=>row[0].width),[5,5,5]);
+            assert.equal(new Set(lines.slice(0,3).map(row=>row[1].width)).size,1);
+            const out=lines.map(line=>line.map(x=>x.text).join('')).join('\n');
+            assert.equal(out.includes('独立工作树'),['ready','active','ongoing','behind','conflict'].includes(key));
+            if(key==='active') { assert.match(out,/无新提交/); assert.match(out.split('\n')[0],/M2 A1|3项/); }
+            if(key==='conflict') assert.match(out,/↑1 ↓1 分叉/);
+            if(key==='returned') assert.match(out,/开发→集成 ✓ 已交回/);
+            if(width>=100 && key==='ongoing') assert.match(out,/开发中 M2 .*fix\(search\):/);
+        }
+    }
 });

@@ -1,12 +1,14 @@
-import { workspaceStatus, flowStatus, remoteStatus } from './branches.mjs';
+import { taskView, workspaceStatus, flowStatus, remoteStatus } from './branches.mjs';
 
 // Synthetic history shared by both CLI previews and the offline gallery.
 export const scenarios = {
-    active: ['开发中', '有 2 项修改还未提交。另有 1 笔提交可以交回开发分支。'],
-    returned: ['已交回', '任务工作区已回收。开发分支比主线多 2 笔提交，等待交付。'],
+    active: ['开发中', '任务和集成指向同一提交。这里显示文件变化，M2 是两项修改，A1 是一项新增。'],
+    ready: ['刚创建', '没有文件变化，也没有独立提交。短号标出共用基线。'],
+    ongoing: ['提交后继续修改', '有 2 项修改还未提交。另有 1 笔提交可以交回集成分支。'],
+    returned: ['已交回', '任务工作区已回收。集成分支比主线多 2 笔提交，等待交付。'],
     delivered: ['已交付', '三行的提交号相同。远端缓存只反映上次获取的记录，不代表实时查询。'],
     conflict: ['冲突与分叉', '先解决任务工作区的冲突，再核对双方独有的提交。分叉本身不代表文件冲突。'],
-    behind: ['开发有新提交', '开发分支已包含任务提交，另有 1 笔新提交。任务工作区仍在。'],
+    behind: ['集成有新提交', '集成分支已包含任务提交，另有 1 笔新提交。任务工作区仍在。'],
     empty: ['未绑定任务', '没有绑定本会话的任务，省略交回关系。缺少远端记录时无法判断是否一致。'],
     single: ['普通仓库', '未启用三分支时，只显示当前分支和改动。'],
 };
@@ -20,13 +22,17 @@ export function demoGit(scene='active', now=new Date(2026,0,7,12,25)) {
     const fork = tip('7a3e2f90',12,'补充空结果提示');
     const done = scene==='delivered', saved = done || scene==='returned';
     const conflict = scene==='conflict', behind = scene==='behind', empty = scene==='empty';
-    const task = empty ? undefined : {name:'jace/fix/search', ...(behind ? next : latest),
+    const same = scene==='active' || scene==='ready';
+    const task = empty ? undefined : {name:'jace/fix/search', ...(behind || same ? next : latest),
         state:saved ? '已回收' : workspaceStatus({counts:conflict ? {U:1} : behind ? {} : {'!':2}})};
-    const development = {name:'jace/dev', state:'无工作区',
+    const development = {name:'jace/dev', state:'—',
         ...(conflict ? fork : empty ? base : saved || behind ? latest : next)};
     const stable = {name:'jace/main',state:'无改动',...(done ? latest : base)};
-    return {branch:task?.name ?? stable.name, counts:{}, panel:{task,development,stable,
-        back:empty ? '—' : flowStatus('交回',saved || behind ? 0 : 1,conflict || behind ? 1 : 0,saved),
+    const changes = {counts:conflict ? {U:1} : scene==='active' ? {M:2,A:1} :
+        scene==='ongoing' ? {M:2} : {},names:['search.mjs','layout.mjs'],conflicts:['search.mjs']};
+    const current = saved || empty ? task : {...taskView(task,development,changes),linked:true};
+    return {branch:task?.name ?? stable.name, counts:{}, panel:{task:current,development,stable,
+        back:empty ? '—' : flowStatus('交回',saved || behind || same ? 0 : 1,conflict || behind ? 1 : 0,saved),
         publish:flowStatus('交付',done || empty ? 0 : saved || behind || conflict ? 2 : 1,0),
         cache:remoteStatus(stable.id,empty ? null : stable.id,conflict ? next.id : stable.id)}};
 }

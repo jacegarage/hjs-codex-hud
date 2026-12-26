@@ -295,32 +295,45 @@ function fitText(value, limit) {
 
 // Each row owns its status. Relationships live on a separate line, never on a branch.
 export function branchRows(panel, columns, theme, now, compact = false) {
-    const {task, development, stable, back, publish, cache} = panel;
+    const {task, development, stable, publish, cache} = panel;
+    const back = task?.detail && panel.back === '= 同步' ? '无新提交' : panel.back;
     const colors = branchPalette(theme);
     theme = {...theme, warning:colors[4],critical:colors[5],label:colors[6]};
-    const ink = s => /^!/.test(s) ? theme.critical : /^(待|未提交|.*领先|\?)/.test(s) ? theme.warning :
+    const ink = s => /^!|分叉$/.test(s) ? theme.critical : /^(↑|↓|开发中|未提交|\?)/.test(s) ? theme.warning :
         /^(✓|=|无改动|与主线一致)/.test(s) ? colors[3] : theme.label;
-    const entries = [['任务',task],['开发',development],['主线',stable]];
+    const entries = [['开发',task],['集成',development],['主线',stable]];
     const rows = [];
     if (compact) {
-        const label = task?.name?.split('/').slice(1).join('/') || '无任务';
-        const tail = (task ? ' │ '+task.state+' │ 任务→开发 '+back : '')+' │ 开发→主线 '+publish;
+        const label = (task?.linked ? '独立工作树 ' : '') + (task?.name?.split('/').slice(1).join('/') || '无任务');
+        const tail = (task ? ' │ '+task.state+' │ 开发→集成 '+back : '')+' │ 集成→主线 '+publish;
         const name = fitText(label, Math.max(0,columns-textWidth(tail)));
         const summary = name ? tail : tail.slice(3);
         return [[{...run(name,colors[0]),gitLabel:true},run(fitText(summary,columns-textWidth(name)),theme.label)]];
     }
     const pad = (s,n) => s+' '.repeat(Math.max(0,n-textWidth(s)));
     const maxName = Math.max(...entries.map(([,x])=>textWidth(x?.name||'—')));
-    const stateSize = Math.max(...entries.map(([,x])=>textWidth(x?.state||'未绑定')));
+    const stateSize = Math.min(Math.max(6,columns-16),Math.max(...entries.map(([,x])=>textWidth(x?.state||'未绑定'))));
     const nameSize = Math.min(maxName, Math.max(5, Math.floor(columns*0.32)), Math.max(1,columns-stateSize-10));
     for (const [i,[role,item]] of entries.entries()) {
-        const state = item?.state || '未绑定';
+        const state = item?.codes && textWidth(item.state)>stateSize ?
+            '开发中 '+item.total+'项' : item?.state || '未绑定';
         let name = item?.name || '—';
         if (textWidth(name)>nameSize) name = name.replace(/^[^/]+\//,'');
         if (textWidth(name)>nameSize && nameSize>10) name = fitText(name,nameSize-6)+fitText(name.slice(-6),6);
         const line = [run(role+' ',colors[i],true),run(pad(fitText(name,nameSize),nameSize),colors[i]),
-            run(' │ ',theme.label),run(pad(state,stateSize),ink(state))];
-        if (item?.id) {
+            run(' │ ',theme.label),run(pad(fitText(state,stateSize),stateSize),ink(state))];
+        if (item?.detail) {
+            const left = columns-widthOf(line);
+            const gap = item.codes && left < textWidth(item.codes)+3 ? ' ' : ' │ ';
+            const room = left-textWidth(gap);
+            let detail = item.detail;
+            if (item.codes && room < textWidth(item.codes)+8) {
+                detail = room >= textWidth(item.codes) ? item.codes : item.total+'项';
+            }
+            if (room>=3 && (!item.codes || room>=textWidth(detail) || detail===item.detail)) {
+                line.push(run(gap,theme.label),run(fitText(detail,room),theme.label));
+            }
+        } else if (item?.id) {
             const date = new Date(item.time);
             const stamp = date.toDateString() === now.toDateString() ? date.toTimeString().slice(0,5) :
                 date.toLocaleString('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).slice(date.getFullYear()===now.getFullYear()?5:0);
@@ -340,8 +353,9 @@ export function branchRows(panel, columns, theme, now, compact = false) {
         }
         rows.push(...wrapGroup(line,columns));
     }
-    const links = [...(task ? [['任务→开发',back]] : []),['开发→主线',publish],['远端缓存',cache]];
-    rows.push(...wrapRow(links.map(([title,value])=>[run(title+' ',theme.label),run(value,ink(value),true)]),
-        columns,run(' │ ',theme.label)));
+    const links = [...(task ? [['开发→集成',back]] : []),['集成→主线',publish],['远端缓存',cache]];
+    const groups = links.map(([title,value])=>[run(title+' ',theme.label),run(value,ink(value),true)]);
+    if (task?.linked) groups.unshift([run('独立工作树',colors[0],true)]);
+    rows.push(...wrapRow(groups,columns,run(' │ ',theme.label)));
     return rows;
 }

@@ -65,10 +65,10 @@ test('command uses shared theme, optional color and four branch rows alongside t
     assert.equal(colored.replace(/\x1b\[[0-9;]*m/g, ''), plain);
     const rows = plain.trim().split('\n');
     assert.equal(rows.length, 9);
-    assert.match(rows[1], /任务 .*fix\(search\):/);
-    assert.match(rows[2], /开发 .*无工作区/);
+    assert.match(rows[1], /开发 .*M2 A1/);
+    assert.match(rows[2], /集成 .*—/);
     assert.match(rows[3], /主线 .*chore\(theme\):/);
-    assert.match(rows[4], /任务→开发 .*开发→主线 .*远端缓存/);
+    assert.match(rows[4], /开发→集成 .*集成→主线 .*远端缓存/);
     assert.match(plain, /Token 16.2k/);
     assert.doesNotMatch(plain, /\x1b|ChatGPT/);
 });
