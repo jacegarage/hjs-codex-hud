@@ -138,8 +138,8 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
     const model = [run('[' + name + ']', theme.model, true)];
     const project = safeText(workspace.project);
     const projectGit = project ? [run(project, theme.project)] : [];
-    if (git?.branch) {
-        const changes = ['!', '+', '-', '?'].filter(key => git.counts?.[key]).map(key => key + git.counts[key]);
+    if (git?.branch && !git.panel) {
+        const changes = ['U', '!', '+', '-', '?'].filter(key => git.counts?.[key]).map(key => key + git.counts[key]);
         projectGit.push(
             { ...run(project ? ' git:(' : 'git:(', theme.git), gitLabel: true },
             run([git.branch, ...changes].join(' '), theme.gitBranch),
@@ -162,6 +162,7 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
         add(...heading);
     }
 
+    if (git?.panel) rows.push(...branchRows(git.panel,columns,theme,now,compact));
     const headerEnd = rows.length;
     const details = [
         activity.confirmation && '待确认', session.status, activity.mode,
@@ -277,4 +278,68 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
         }
     }
     return [header, state, primary].filter(line => line.length);
+}
+
+function fitText(value, limit) {
+    const text = safeText(value);
+    if (textWidth(text) <= limit) return text;
+    if (limit < 1) return '';
+    let result = '', width = 0;
+    for (const [part, size] of terminalCells(text)) {
+        if (width + size >= limit) break;
+        result += part;
+        width += size;
+    }
+    return result + '…';
+}
+
+// Each row owns its status. Relationships live on a separate line, never on a branch.
+export function branchRows(panel, columns, theme, now, compact = false) {
+    const {task, development, stable, back, publish, cache} = panel;
+    const light = parseInt(theme.label.slice(1,3),16) < 128;
+    const colors = light ? ['#006B77','#6941A5','#254DA0','#127146'] :
+        ['#62E1E9','#C7A4FF','#86B8FF','#7EDDA5'];
+    const ink = s => /^!/.test(s) ? theme.critical : /^(待|改动|落后|\?)/.test(s) ? theme.warning :
+        /^(✓|=|干净)/.test(s) ? colors[3] : theme.label;
+    const entries = [['任务',task],['开发',development],['主线',stable]];
+    const rows = [];
+    if (compact) {
+        const label = task?.name?.split('/').slice(1).join('/') || '无任务';
+        const tail = ' │ 交回 '+back+' │ 交付 '+publish;
+        const name = fitText(label, columns-textWidth(tail));
+        return [[{...run(name,colors[0]),gitLabel:true},run(fitText(tail.trimStart(),columns-textWidth(name)),theme.label)]];
+    }
+    const pad = (s,n) => s+' '.repeat(Math.max(0,n-textWidth(s)));
+    const maxName = Math.max(...entries.map(([,x])=>textWidth(x?.name||'—')));
+    const stateSize = Math.max(...entries.map(([,x])=>textWidth(x?.state||'未绑定')));
+    const nameSize = Math.min(maxName, Math.max(5, Math.floor(columns*0.32)), Math.max(1,columns-stateSize-10));
+    for (const [i,[role,item]] of entries.entries()) {
+        const state = item?.state || '未绑定';
+        let name = item?.name || '—';
+        if (textWidth(name)>nameSize) name = name.replace(/^[^/]+\//,'');
+        if (textWidth(name)>nameSize && nameSize>10) name = fitText(name,nameSize-6)+fitText(name.slice(-6),6);
+        const line = [run(role+' ',colors[i],true),run(pad(fitText(name,nameSize),nameSize),colors[i]),
+            run(' │ ',theme.label),run(pad(state,stateSize),ink(state))];
+        if (item?.id) {
+            const date = new Date(item.time);
+            const stamp = date.toDateString() === now.toDateString() ? date.toTimeString().slice(0,5) :
+                date.toLocaleString('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).slice(date.getFullYear()===now.getFullYear()?5:0);
+            let room = columns-widthOf(line)-3;
+            if (room>=8) {
+                line.push(run(' │ ',theme.label));
+                if (room>=textWidth(stamp)+9) {
+                    line.push(run(stamp+' ',theme.label));
+                    room -= textWidth(stamp)+1;
+                }
+                const hash = room>=23 ? '  '+item.id.slice(0,8) : '';
+                line.push(run(pad(fitText(item.subject,room-hash.length),room-hash.length),theme.label),
+                    run(hash,colors[i]));
+            }
+        }
+        rows.push(...wrapGroup(line,columns));
+    }
+    const links = [[task?'任务→开发':'交回',back],['开发→主线',publish],['远端缓存',cache]];
+    rows.push(...wrapRow(links.map(([title,value])=>[run(title+' ',theme.label),run(value,ink(value),true)]),
+        columns,run(' │ ',theme.label)));
+    return rows;
 }

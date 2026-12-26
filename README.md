@@ -41,6 +41,9 @@
 
 ## Git 工作树
 
+需要三分支视图时，在仓库的 Git 公共目录创建文本文件 `hjs-hud-prefix`，内容为个人分支前缀（不含斜线）。删除文件恢复普通视图。每行先显示角色、分支和自身状态，再显示本地提交时间、标题和短提交号。任务行按本会话工作树绑定，回收后读取 `hjs-hud-last-<会话摘要>` 中的 branch 和 head，并核验提交是否已进入开发分支。无绑定时不推断其他人的任务。底行单列交回和交付差异，数字按提交计。远端缓存只对比本地保存的两条跟踪引用，不联网，不证明已经发布。
+
+
 分屏和内嵌都从同一份 Git 状态读取分支与文件计数。直接在工作树内启动，或宿主把当前目录切换到同仓库的工作树时，HUD 自动跟随。Codex 分屏还会读取结构化工具工作目录。仅在子进程里执行一次 cd，宿主可能仍报告启动目录。
 
 当宿主固定在原目录时，在当前会话的独立工作树内执行一次 `cxhud bind` 或 `aghud bind`。自动建树工具也可在建树后调用。Codex 使用 CODEX_THREAD_ID，Antigravity 使用 HJS_HUD_SESSION 或终端提供的 CMUX_SURFACE_ID、GHOSTTY_SURFACE_ID、TERM_SESSION_ID。内嵌模式没有终端标识时，可在启动前设置独有的 HJS_HUD_SESSION，确保子命令继承。每个会话在同一仓库只绑定一棵活动工作树。
@@ -222,6 +225,6 @@ npm run verify:packages
 
 两个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在两个隔离前缀分别离线安装，检查入口、主题和启用与撤销。发布使用 GitHub Release，具体约定见 [AGENTS.md](AGENTS.md)。
 
-推送 `vX.Y.Z-hubery` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线先在 Ubuntu 上查找已发布且 SHA-256 校验通过的同提交 tmux 候选包并复用，只对其余架构编译 tmux；然后用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
+推送 `vX.Y.Z-jace` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线先在 Ubuntu 上查找已发布且 SHA-256 校验通过的同提交 tmux 候选包并复用，只对其余架构编译 tmux；然后用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 
 [Homebrew 配方](https://github.com/jacegarage/homebrew-tap) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)

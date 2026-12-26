@@ -78,3 +78,41 @@ test('分屏 HUD 按会话切换分支和变更，回收后恢复启动目录', 
     assert.equal(await gitForSession({cwd:root}), undefined);
     assert.match(await frame(), /git:\(display !1\)/);
 });
+
+test('会话分支、交回记录、分叉和多种终端宽度', async t => {
+    const {branchRows} = await import('../src/layout.mjs');
+    const root = realpathSync(mkdtempSync(join(tmpdir(),'hud-flow-')));
+    t.after(()=>rmSync(root,{recursive:true,force:true}));
+    const repo = join(root,'repo'), tree = join(root,'task');
+    mkdirSync(repo);
+    const git = (...args)=>execFileSync('git',['-C',repo,'-c','core.hooksPath=/dev/null','-c','user.name=Test',
+        '-c','user.email=test@example.invalid', ...args],{encoding:'utf8'}).trim();
+    git('init','-q','-b','demo/main');
+    git('commit','--allow-empty','-qm','基础提交','--no-gpg-sign');
+    git('branch','demo/dev');
+    writeFileSync(join(repo,'.git','hjs-hud-prefix'),'demo');
+    const read = async id=>(await gitForSession({cwd:repo,id})).panel;
+    assert.equal((await read('empty')).back,'—');
+    git('worktree','add','-q','-b','demo/fix/demo-测试-123456',tree);
+    await bindWorktree(tree,hudKey('active'));
+    git('-C',tree,'commit','--allow-empty','-qm','恢复音量控制 📌','--no-gpg-sign');
+    assert.equal((await read('active')).back,'待交回 1');
+    assert.equal((await read('other')).task,undefined);
+    const head = git('-C',tree,'rev-parse','HEAD');
+    git('branch','-f','demo/dev',head);
+    git('worktree','remove',tree);
+    writeFileSync(join(repo,'.git','hjs-hud-last-'+hudKey('active')),JSON.stringify({head,branch:'demo/fix/demo-测试-123456'}));
+    const panel = await read('active');
+    assert.equal(panel.back,'✓ 已交回');
+    assert.equal(panel.publish,'待交付 1');
+    assert.equal(panel.cache,'? 未核实');
+    for (const cols of [32,48,64,80,96,120,160]) {
+        const rows = branchRows(panel,cols,E4B,new Date());
+        assert.ok(rows.every(r=>r.reduce((n,x)=>n+x.width,0)<=cols));
+        const text = rows.map(r=>r.map(x=>x.text).join('')).join('\n');
+        assert.match(text,/已回收/);
+        if (cols>=96) assert.match(text,/恢复音量控制/);
+    }
+    git('commit','--allow-empty','-qm','其他工作','--no-gpg-sign');
+    assert.match((await read('active')).publish,/分叉/);
+});

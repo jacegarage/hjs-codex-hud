@@ -99,7 +99,7 @@ async function installBinary(env) {
 }
 
 async function releaseFile(name) {
-    const url = `https://github.com/jacegarage/hjs-agent-hud/releases/download/v${version}-hubery/${name}`;
+    const url = `https://github.com/jacegarage/hjs-agent-hud/releases/download/v${version}-${version === '0.6.0' ? 'hubery' : 'jace'}/${name}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new Error(`发行附件下载失败（HTTP ${response.status}）：${name}`);
     return Buffer.from(await response.arrayBuffer());

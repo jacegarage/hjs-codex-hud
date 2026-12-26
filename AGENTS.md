@@ -10,7 +10,7 @@ npm 用于本地测试、打包以及通过 GitHub Release 的完整 .tgz 地址
 
 1. 核对公开改动、发布授权、包版本、Codex 插件版本、CHANGELOG 和 README 里两条下载地址。不要带入个人配置、登录信息和会话记录。
 2. 执行 `npm test`、`npm run pack:hud`、`npm run verify:packages`。验证两个独立安装目录的入口、主题和卸载行为。
-3. 用 `v<版本>-hubery` 标签触发 GitHub Release。回读两个 HUD tgz、独立 arm64/x86_64 tmux 候选附件与 SHA256SUMS.txt，验证摘要，再从下载文件独立安装。发布日志必须逐个解释附件用途、适用架构、是否可选及安装方式。候选附件包含固定源码提交、运行库与许可证。不要覆盖已发布标签。
+3. 用 `v<版本>-jace` 标签触发 GitHub Release。回读两个 HUD tgz、独立 arm64/x86_64 tmux 候选附件与 SHA256SUMS.txt，验证摘要，再从下载文件独立安装。发布日志必须逐个解释附件用途、适用架构、是否可选及安装方式。候选附件包含固定源码提交、运行库与许可证。不要覆盖已发布标签。
 
 ## 终端交互验收
 

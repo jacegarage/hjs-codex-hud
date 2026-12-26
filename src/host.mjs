@@ -34,7 +34,7 @@ function parseGitStatus(text) {
     for (let i = 0; i < files.length; i += 1) {
         const xy = files[i].slice(0, 2);
         if (xy.length < 2) continue;
-        const type = xy === '??' ? '?' : xy.includes('D') ? '-' : xy.includes('A') ? '+' : '!';
+        const type = /^(?:AA|DD|.U|U.)$/.test(xy) ? 'U' : xy === '??' ? '?' : xy.includes('D') ? '-' : xy.includes('A') ? '+' : '!';
         counts[type] = (counts[type] ?? 0) + 1;
         if (/[RC]/.test(xy)) i += 1;
     }
@@ -101,7 +101,7 @@ async function boundRoot(cwd, key) {
 
 // Only run status in the launch directory or a linked root returned by Git.
 // Never choose an unrelated checkout by its age or dirty state.
-export async function gitForSession({ cwd, id, key = hudKey(id), treeHints = [] }) {
+async function sessionStatus({ cwd, id, key = hudKey(id), treeHints = [] }) {
     if (!cwd || !isAbsolute(cwd)) return undefined;
     try {
         const { stdout } = await exec('git', ['--no-optional-locks', 'worktree', 'list', '--porcelain', '-z'],
@@ -152,4 +152,71 @@ export async function memoryForHost() {
     }
     const used = Math.max(0, total - free);
     return { used, total, percent: Math.round(100 * used / total) };
+}
+
+// Opt in per repository. A session receipt is a display hint, never proof of integration.
+async function branchPanel(cwd, key, status) {
+    const common = await gitDir(cwd, '--git-common-dir');
+    const prefix = (await readFile(join(common, 'hjs-hud-prefix'), 'utf8')).trim();
+    if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) return;
+    const query = async (...args) => (await exec('git', ['--no-optional-locks', ...args],
+        { cwd, timeout: 1200, maxBuffer: MIB })).stdout.trimEnd();
+    const display = dirname(common);
+    const dev = prefix + '/dev', main = prefix + '/main';
+    const ref = name => 'refs/heads/' + name;
+    const read = async (revision, name, state) => {
+        try {
+            const [id, time, subject] = (await query('log','-1','--format=%H%x00%ct%x00%s',revision,'--')).split('\0');
+            if (!/^[a-f0-9]{40,64}$/.test(id)) throw Error();
+            return { id, time: Number(time)*1000, subject, name, state };
+        } catch { return { name, state:'? 未核实' }; }
+    };
+    const summary = info => {
+        if (!info) return '? 未核实';
+        const n = Object.values(info.counts).reduce((x,y)=>x+y,0);
+        return n ? (info.counts.U ? '! 冲突 ' : '改动 ') + n : '干净';
+    };
+    const active = status.worktree && status.branch.startsWith(prefix + '/') && ![dev,main].includes(status.branch);
+    let saved;
+    if (!active && /^[a-f0-9]{64}$/.test(key)) {
+        try {
+            const file = join(common, 'hjs-hud-last-' + key);
+            const stat = await lstat(file);
+            if (stat.isFile() && stat.size < 2048) {
+                const item = JSON.parse(await readFile(file,'utf8'));
+                if (item.branch?.startsWith(prefix+'/') && /^[a-f0-9]{40,64}$/.test(item.head)) saved = item;
+            }
+        } catch { /* No completed task for this session. */ }
+    }
+    const [task, development, stable, home, remote, mirror] = await Promise.all([
+        active ? read(ref(status.branch),status.branch,summary(status)) :
+            saved ? read(saved.head,saved.branch,'已回收') : undefined,
+        read(ref(dev),dev,'本地'), read(ref(main),main,''),
+        status.worktree ? gitForProject(display) : status,
+        query('rev-parse','--verify','refs/remotes/origin/'+main).catch(()=>null),
+        query('rev-parse','--verify','refs/remotes/origin/main').catch(()=>null),
+    ]);
+    if (stable.id) stable.state = home?.branch === main ? summary(home) : '未检出';
+    const compare = async (left,right,phase) => {
+        if (!left?.id || !right?.id) return '? 未核实';
+        try {
+            const [a,b] = (await query('rev-list','--left-right','--count',left.id+'...'+right.id)).split(/\s+/).map(Number);
+            if (a && b) return '! 分叉 ↑'+a+' ↓'+b;
+            if (a) return '待'+phase+' '+a;
+            if (phase === '交回' && saved) return '✓ 已交回';
+            return b ? '落后 '+b : '= 同步';
+        } catch { return '? 未核实'; }
+    };
+    const [back, publish] = await Promise.all([task ? compare(task,development,'交回') : '—',
+        compare(development,stable,'交付')]);
+    const cache = !remote || !mirror || !stable.id ? '? 未核实' :
+        remote === stable.id && mirror === stable.id ? '= 一致' : '! 不一致';
+    return {task, development, stable, back, publish, cache};
+}
+
+export async function gitForSession(options) {
+    const status = await sessionStatus(options);
+    if (!status) return status;
+    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status).catch(()=>undefined);
+    return panel ? {...status, panel} : status;
 }
