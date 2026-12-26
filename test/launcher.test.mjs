@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, paneBackend, panePreference, privateConfigFor, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
+import { sanitizeTitle, syncPrivateTmuxTitle } from '../src/pane.mjs';
 import { configureTmux } from '../src/tmux-setup.mjs';
 
 test('both doctor commands report the default and explicit policies', async t => {
@@ -40,15 +41,48 @@ test('prefer tmux by default and allow native cmux only on request', async () =>
     assert.throws(() => panePreference({ HJS_HUD_PANE_BACKEND: 'bad' }));
 });
 
-test('only opted-in cmux splits forward the non-HUD title', () => {
+test('only opted-in cmux and Warp splits forward the session or agent title', () => {
     assert.equal(privateConfigFor({}, true), privateTmuxConfig);
-    for (const key of ['CMUX_WORKSPACE_ID', 'CMUX_SURFACE_ID', 'CMUX_PANEL_ID', 'CMUX_BUNDLE_ID', 'CMUX_BUNDLED_CLI_PATH']) {
-        const env = { [key]: 'test' };
+    const hosts = [
+        { CMUX_WORKSPACE_ID: 'test' },
+        { CMUX_SURFACE_ID: 'test' },
+        { CMUX_PANEL_ID: 'test' },
+        { CMUX_BUNDLE_ID: 'test' },
+        { CMUX_BUNDLED_CLI_PATH: 'test' },
+        { WARP_TERMINAL_SESSION_UUID: 'test' },
+        { WARP_CLIENT_VERSION: 'v0.2026' },
+        { WARP_IS_LOCAL_SHELL_SESSION: '1' },
+        { TERM_PROGRAM: 'WarpTerminal' },
+        { __CFBundleIdentifier: 'dev.warp.Warp-Stable' },
+    ];
+    for (const env of hosts) {
         assert.equal(privateConfigFor(env, false), privateTmuxConfig);
         const config = privateConfigFor(env, true);
-        assert.ok(config.includes("set -g set-titles-string '#{P:#{?@hjs_hud,,#{pane_title}}}'"));
+        assert.ok(config.includes("set -g set-titles-string '#{?@hjs_hud_title,#{@hjs_hud_title},#{P:#{?@hjs_hud,,#{pane_title}}}}'"));
         assert.match(config, /^set -g set-titles on$/m);
     }
+});
+
+test('syncPrivateTmuxTitle updates only the HUD-owned tmux server on cmux and Warp', async () => {
+    assert.equal(sanitizeTitle('  20261226-测试\n\x1b标题  '), '20261226-测试 标题');
+    const calls = [];
+    const run = async (bin, args) => { calls.push([bin, ...args]); };
+    const warpEnv = {
+        WARP_TERMINAL_SESSION_UUID: 'uuid',
+        HJS_HUD_PRIVATE_TMUX_BIN: '/opt/tmux',
+        HJS_HUD_PRIVATE_TMUX_SOCKET: '/tmp/private/socket',
+        TMUX: '/tmp/private/socket,123,0',
+    };
+    assert.equal(await syncPrivateTmuxTitle('20261226-Warp标题\n', warpEnv, run), true);
+    assert.deepEqual(calls, [
+        ['/opt/tmux', '-S', '/tmp/private/socket', 'set-option', '-g', '@hjs_hud_title', '20261226-Warp标题'],
+        ['/opt/tmux', '-S', '/tmp/private/socket', 'refresh-client', '-S'],
+    ]);
+    calls.length = 0;
+    assert.equal(await syncPrivateTmuxTitle('20261226-Warp标题', { ...warpEnv, TMUX: '/tmp/other/socket,1,0' }, run), false);
+    assert.equal(await syncPrivateTmuxTitle('20261226-普通终端', { ...warpEnv, WARP_TERMINAL_SESSION_UUID: '' }, run), false);
+    assert.equal(await syncPrivateTmuxTitle('   ', warpEnv, run), false);
+    assert.deepEqual(calls, []);
 });
 
 test('agy-pane opts into cmux title forwarding', async () => {

@@ -1,5 +1,9 @@
 # 更新记录
 
+## 未发布
+
+- 修复在 Warp 终端中通过 `aghud` / `cxhud` 专用 tmux 分屏运行时，Warp 顶部标签页未同步显示会话标题的问题：将私有 tmux 标题转发扩展到 Warp（兼容 cmux），并在 HUD 刷新会话标题时自动写入私有 tmux 的 `@hjs_hud_title` 选项并刷新客户端显示（无会话标题时回退到 Agent 窗格标题）。
+
 ## 0.5.8
 
 - 修复在 cmux 中通过 `aghud pane`（如 `agx`）启动 Antigravity 专用 tmux 分屏时，会话重命名未透传到外层 cmux 标签的问题：为 Antigravity 窗格开启 `forwardTitle`，并补全 cmux 环境变量识别（同时兼容 `CMUX_PANEL_ID`、`CMUX_BUNDLE_ID`、`CMUX_BUNDLED_CLI_PATH`、`CMUX_WORKSPACE_ID`、`CMUX_SURFACE_ID`）。
