@@ -42,13 +42,18 @@ test('prefer tmux by default and allow native cmux only on request', async () =>
 
 test('only opted-in cmux splits forward the non-HUD title', () => {
     assert.equal(privateConfigFor({}, true), privateTmuxConfig);
-    for (const key of ['CMUX_WORKSPACE_ID', 'CMUX_SURFACE_ID']) {
+    for (const key of ['CMUX_WORKSPACE_ID', 'CMUX_SURFACE_ID', 'CMUX_PANEL_ID', 'CMUX_BUNDLE_ID', 'CMUX_BUNDLED_CLI_PATH']) {
         const env = { [key]: 'test' };
         assert.equal(privateConfigFor(env, false), privateTmuxConfig);
         const config = privateConfigFor(env, true);
         assert.ok(config.includes("set -g set-titles-string '#{P:#{?@hjs_hud,,#{pane_title}}}'"));
         assert.match(config, /^set -g set-titles on$/m);
     }
+});
+
+test('agy-pane opts into cmux title forwarding', async () => {
+    const source = await readFile(new URL('../src/agy-pane.mjs', import.meta.url), 'utf8');
+    assert.match(source, /forwardTitle:\s*true/);
 });
 
 // The existing tmux session is identified by its pane ID. Commands use argv

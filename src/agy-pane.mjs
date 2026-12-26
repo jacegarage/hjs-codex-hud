@@ -16,7 +16,7 @@ export async function launchAgy(entry, args, split = true) {
     if (!binary) throw new Error('未找到 agy。');
     const env = { ...process.env, HJS_HUD_SESSION: randomUUID() };
     return launch(entry, {
-        binary, env, split, isolated: true, metadata: { hudKey: terminalKey(env) },
+        binary, env, split, forwardTitle: true, isolated: true, metadata: { hudKey: terminalKey(env) },
         argsFor(directory) {
             const command = [process.execPath, entry, ...(directory ? ['_send', join(directory, 'hud.sock')] : ['status'])].map(quote).join(' ');
             const statusLine = { command, type: 'command', enabled: true, stack_with_default: false };

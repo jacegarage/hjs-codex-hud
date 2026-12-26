@@ -202,8 +202,18 @@ export const privateTmuxConfig = [
     '',
 ].join('\n');
 
+export function isCmuxEnv(env = {}) {
+    return Boolean(
+        env.CMUX_WORKSPACE_ID ||
+        env.CMUX_SURFACE_ID ||
+        env.CMUX_PANEL_ID ||
+        env.CMUX_BUNDLE_ID ||
+        env.CMUX_BUNDLED_CLI_PATH
+    );
+}
+
 export function privateConfigFor(env, forwardTitle) {
-    if (!forwardTitle || !(env.CMUX_WORKSPACE_ID || env.CMUX_SURFACE_ID)) return privateTmuxConfig;
+    if (!forwardTitle || !isCmuxEnv(env)) return privateTmuxConfig;
     // Keep the agent title even when the user selects the HUD pane.
     return privateTmuxConfig + "set -g set-titles-string '#{P:#{?@hjs_hud,,#{pane_title}}}'\nset -g set-titles on\n";
 }
