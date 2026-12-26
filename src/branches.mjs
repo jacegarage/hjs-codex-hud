@@ -1,6 +1,6 @@
 // File counts and commit distances describe different things. Never infer one from the other.
 export function workspaceStatus(info) {
-    if (!info) return '? 未核实';
+    if (!info) return '目录状态读取失败';
     const n = Object.values(info.counts).reduce((x,y)=>x+y,0);
     if (info.counts.U) return '! 冲突 ' + info.counts.U;
     return n ? '未提交 ' + n + ' 项' : '无改动';
@@ -8,7 +8,7 @@ export function workspaceStatus(info) {
 
 export function flowStatus(phase, a, b, returned = false) {
 
-    if (![a,b].every(n=>Number.isSafeInteger(n) && n>=0)) return '? 未核实';
+    if (![a,b].every(n=>Number.isSafeInteger(n) && n>=0)) return '提交计数无效';
     if (a && b) return '↑'+a+' ↓'+b+' 分叉';
     if (a) return '↑'+a+' 待'+phase;
     if (phase === '交回' && returned) return '✓ 已交回';
@@ -29,8 +29,11 @@ export function taskView(task, dev, {counts,names,conflicts}) {
 }
 
 export function remoteStatus(stable, remote, mirror) {
-    if (!stable) return '? 未核实';
+    if (remote === false || mirror === false) return '缓存读取失败';
+    if (!stable) return '主线提交不可读';
     if (remote && mirror && remote !== mirror) return '! 两条远端记录不同';
     if ([remote,mirror].some(id => id && id !== stable)) return '! 与主线不同';
-    return remote && mirror ? '与主线一致' : '? 未核实';
+    if (!remote && !mirror) return '无远端记录';
+    if (!remote) return '缺主线远端记录';
+    return mirror === null ? '缺镜像记录' : '与主线一致';
 }

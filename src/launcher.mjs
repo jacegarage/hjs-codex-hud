@@ -4,7 +4,7 @@ import { constants, homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as pause } from 'node:timers/promises';
-import { cmuxExecutable, executable } from './host.mjs';
+import { cmuxExecutable, executable, resolveGitView } from './host.mjs';
 import { newControlDirectory, writeControl } from './session-store.mjs';
 
 const exec = promisify(execFile);
@@ -13,8 +13,7 @@ export const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'"
 async function panelHeight(columns) {
     const ordinary = columns >= 100 ? 12 : 16;
     try {
-        const {stdout} = await exec('git',['config','--local','--get','hjs.hudPrefix'],{timeout:800});
-        if (/^[a-zA-Z0-9_-]+$/.test(stdout.trim())) return ordinary + (columns>=100 ? 4 : 5);
+        if ((await resolveGitView(process.cwd())).main) return ordinary + (columns>=100 ? 4 : 5);
     } catch { /* Normal workspace. */ }
     return ordinary;
 }

@@ -10,10 +10,12 @@ export const scenarios = {
     conflict: ['冲突与分叉', '先解决任务工作区的冲突，再核对双方独有的提交。分叉本身不代表文件冲突。'],
     behind: ['集成有新提交', '集成分支已包含任务提交，另有 1 笔新提交。任务工作区仍在。'],
     empty: ['未绑定任务', '没有绑定本会话的任务，省略交回关系。缺少远端记录时无法判断是否一致。'],
-    single: ['普通仓库', '未启用三分支时，只显示当前分支和改动。'],
+    single: ['单分支视图', '新仓库默认只显示当前分支和文件改动。'],
+    isolated: ['单分支视图 · 独立目录', '会话在独立目录中修改文件，日常目录的工作文件与暂存区保持独立。'],
 };
 
 export function demoGit(scene='active', now=new Date(2026,0,7,12,25)) {
+    if (scene==='isolated') return {branch:'fix/search',counts:{'!':2},worktree:'demo'};
     if (scene==='single') return {branch:'main', counts:{}};
     const tip = (id, minutes, subject) => ({id, time:now.getTime()-minutes*60000, subject});
     const base = tip('17f0ba35',58,'chore(theme): 调整深色主题对比度');

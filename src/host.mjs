@@ -168,62 +168,117 @@ export async function memoryForHost() {
 }
 
 // Opt in per repository. A session receipt is a display hint, never proof of integration.
-async function branchPanel(cwd, key, status, {all:checkouts, changes}) {
+// The launcher and the live reader must agree on which repositories need extra rows.
+export async function resolveGitView(cwd) {
+    const git = async (...args) => (await exec('git',args,{cwd,timeout:1200,maxBuffer:MIB})).stdout.trimEnd();
+    let config;
+    try {
+        config = await git('config','--local','--get-regexp','^hjs\\.hud(view|prefix)$');
+    } catch (error) {
+        return error.code === 1 ? {} : {notice:'Git 配置读取失败'};
+    }
+    const values = new Map(config.split('\n').map(line=>line.split(/ (.*)/s)));
+    const prefix = values.get('hjs.hudprefix');
+    const view = values.get('hjs.hudview');
+    if (view === 'single') return {};
+    if (view === undefined) {
+        if (!/^[a-zA-Z0-9_-]+$/.test(prefix || '')) return {notice:'hudPrefix 格式错误'};
+        return {dev:prefix+'/dev',main:prefix+'/main',prefix,mirror:'main'};
+    }
+    if (view === 'auto') {
+        const heads = new Set((await git('for-each-ref','--format=%(refname:strip=2)','refs/heads')).split('\n'));
+        const pairs = [];
+        for (const dev of heads) {
+            if (!/(^|\/)(dev|develop)$/.test(dev)) continue;
+            const base = dev.slice(0,dev.lastIndexOf('/')+1);
+            for (const tail of ['main','master']) {
+                if (heads.has(base+tail)) pairs.push({dev,main:base+tail});
+            }
+        }
+        return pairs.length === 1 ? pairs[0] :
+            {notice:pairs.length ? '多组候选分支' : '无匹配分支对'};
+    }
+    const names = view.trim().split(/\s+/);
+    if (names.length !== 3 || new Set(names).size !== 3 ||
+        names.some((n,i)=> !(i===0 && n==='@') &&
+            (!/^[\p{L}\p{N}_][\p{L}\p{N}_.\/-]*$/u.test(n) || /\.\.|\/\.|\/\/|[./]$|\.lock(\/|$)/.test(n)))) {
+        return {notice:'hudView 格式错误'};
+    }
+    const [first,dev,main] = names;
+    return {first:first==='@' ? undefined : first,dev,main};
+}
+
+async function branchPanel(cwd, key, status, {all:checkouts, changes}, {first,dev,main,prefix,mirror:mirrorName}) {
     const common = await gitDir(cwd, '--git-common-dir');
-    const prefix = (await exec('git',['config','--local','--get','hjs.hudPrefix'], {cwd,timeout:800})).stdout.trim();
-    if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) return;
     const query = async (...args) => (await exec('git', ['--no-optional-locks', ...args],
         { cwd, timeout: 1200, maxBuffer: MIB })).stdout.trimEnd();
 
-    const dev = prefix + '/dev', main = prefix + '/main';
     const ref = name => 'refs/heads/' + name;
     const read = async (revision, name, state) => {
         try {
             const [id, time, subject] = (await query('log','-1','--format=%H%x00%ct%x00%s',revision,'--')).split('\0');
             if (!/^[a-f0-9]{40,64}$/.test(id)) throw Error();
             return { id, time: Number(time)*1000, subject, name, state };
-        } catch { return { name, state:'? 未核实' }; }
+        } catch (error) {
+            if (error.killed) return {name,state:'读取提交超时'};
+            if (!revision.startsWith('refs/heads/')) return {name,state:'回执提交不可读'};
+            try { await query('show-ref','--verify','--quiet',revision); }
+            catch (e) { if (e.code === 1) return {name,state:'本地无此分支'}; }
+            return {name,state:'提交读取失败'};
+        }
     };
     const workspace = async name => {
-        if (!checkouts) return '? 未核实';
+        if (!checkouts) return '工作树列表读取失败';
         const matches = checkouts.filter(t => t.branch === name);
         if (!matches.length) return '—';
-        if (matches.length !== 1 || matches[0].stale) return '? 未核实';
+        if (matches.length !== 1) return '多目录检出';
+        if (matches[0].stale) return '目录登记已失效';
         const root = matches[0].root;
-        if (await realpath(root).catch(()=>null) !== root) return '? 未核实';
+        if (await realpath(root).catch(()=>null) !== root) return '目录不可访问';
         const info = status.branch === name ? status : await gitForProject(root);
-        return info?.branch === name ? workspaceStatus(info) : '? 未核实';
+        return info?.branch === name ? workspaceStatus(info) : '目录状态读取失败';
     };
-    const active = status.worktree && status.branch.startsWith(prefix + '/') && ![dev,main].includes(status.branch);
+    const matchesTask = name => ![dev,main].includes(name) && (!first || name === first) &&
+        (!prefix || name.startsWith(prefix+'/'));
+    const active = status.worktree && matchesTask(status.branch) && !status.branch.startsWith('@');
     let saved;
-    if (!active && /^[a-f0-9]{64}$/.test(key)) {
+    if (!active && !first && !status.worktree && /^[a-f0-9]{64}$/.test(key)) {
         try {
             const file = join(common, 'hjs-hud-last-' + key);
             const stat = await lstat(file);
             if (stat.isFile() && stat.size < 2048) {
                 const item = JSON.parse(await readFile(file,'utf8'));
-                if (typeof item.branch === 'string' && item.branch.startsWith(prefix+'/') &&
+                if (typeof item.branch === 'string' && matchesTask(item.branch) &&
                     ![dev,main].includes(item.branch) && typeof item.head === 'string' &&
                     /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(item.head)) saved = item;
             }
         } catch { /* No completed task for this session. */ }
     }
+    const cachedHead = async name => {
+        try { return await query('show-ref','--verify','--hash','refs/remotes/origin/'+name); }
+        catch (error) {
+            if (error.killed) return false;
+            try { await query('show-ref','--verify','--quiet','refs/remotes/origin/'+name); }
+            catch (e) { if (e.code === 1) return null; }
+            return false;
+        }
+    };
     const [task, development, stable, devState, mainState, remote, mirror] = await Promise.all([
         active ? read(ref(status.branch),status.branch,workspaceStatus(status)) :
-            saved ? read(saved.head,saved.branch,'已回收') : undefined,
+            first ? read(ref(first),first,await workspace(first)) : saved ? read(saved.head,saved.branch,'已回收') : undefined,
         read(ref(dev),dev,''), read(ref(main),main,''),
         workspace(dev), workspace(main),
-        query('rev-parse','--verify','refs/remotes/origin/'+main).catch(()=>null),
-        query('rev-parse','--verify','refs/remotes/origin/main').catch(()=>null),
+        cachedHead(main),
+        mirrorName ? cachedHead(mirrorName) : undefined,
     ]);
     if (development.id) development.state = devState;
     if (stable.id) stable.state = mainState;
     const compare = async (left,right,phase) => {
-        if (!left?.id || !right?.id) return '? 未核实';
+        if (!left?.id || !right?.id) return '缺少提交，无法比较';
         try {
             const [a,b] = (await query('rev-list','--left-right','--count',left.id+'...'+right.id)).split(/\s+/).map(Number);
             return flowStatus(phase, a, b, Boolean(saved));
-        } catch { return '? 未核实'; }
+        } catch { return '提交比较失败'; }
     };
     const [back, publish] = await Promise.all([task ? compare(task,development,'交回') : '—',
         compare(development,stable,'交付')]);
@@ -237,6 +292,11 @@ export async function gitForSession(options) {
     const checkouts = {};
     const status = await sessionStatus(options, checkouts);
     if (!status) return status;
-    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status, checkouts).catch(()=>undefined);
-    return panel ? {...status, panel} : status;
+    try {
+        const view = await resolveGitView(options.cwd);
+        if (view.notice) return {...status,notice:view.notice};
+        if (!view.main) return status;
+        const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status, checkouts, view);
+        return {...status, panel};
+    } catch { return {...status,notice:'分支视图读取失败'}; }
 }
