@@ -18,7 +18,7 @@
 
 [打开交互预览](https://jacegarage.github.io/hjs-agent-hud/) · [单文件 HTML](https://raw.githubusercontent.com/jacegarage/hjs-agent-hud/jace/main/docs/index.html)
 
-预览页默认使用方点（e），可切换刚创建、开发中、提交后继续修改、已交回、已交付、冲突与分叉、集成有新提交、未绑定任务和单分支视图。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
+预览页默认使用方点（e），可切换刚创建、开发中、提交后继续修改、已交回、已交回后集成有新提交、已交付、冲突与分叉、集成有新提交、未绑定任务，以及单分支视图的日常目录和独立目录，共 11 种场景。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
 
 ## 单分支视图与三分支视图
 
@@ -111,12 +111,12 @@
 
 在 cmux 与 Warp 中使用 Codex 或 Antigravity 专用 tmux 分屏时，标签和侧栏会跟随会话改名。切换到 HUD 窗格时仍显示会话标题。升级后重新打开分屏生效，无需重装 tmux。
 
-下方 0.7.0 的安装命令适用于对应标签发布后。已发布的版本见 [GitHub Releases](https://github.com/jacegarage/hjs-agent-hud/releases)。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+下方 0.8.0 的安装命令适用于对应标签发布后。已发布的版本见 [GitHub Releases](https://github.com/jacegarage/hjs-agent-hud/releases)。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-codex-hud-0.7.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
-| `hjs-antigravity-hud-0.7.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
+| `hjs-codex-hud-0.8.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
+| `hjs-antigravity-hud-0.8.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
 
 以下两份可选附件专用于缺少完整 Kitty 键盘协议的 tmux，选择与你的 Mac 架构一致的一个即可。它们不是 HUD 安装包，由 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择并验证 SHA-256。
 
@@ -130,16 +130,16 @@
 
 ```sh
 # Codex
-npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.7.0-jace/hjs-codex-hud-0.7.0.tgz
+npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/hjs-codex-hud-0.8.0.tgz
 cxhud inline
 
 # Antigravity
-npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.7.0-jace/hjs-antigravity-hud-0.7.0.tgz
+npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/hjs-antigravity-hud-0.8.0.tgz
 aghud install
 agy
 ```
 
-也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.7.0-jace/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_AGENT_HUD_THEME 时该路径优先。
+也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_AGENT_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 
