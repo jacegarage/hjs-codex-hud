@@ -157,7 +157,7 @@ export async function memoryForHost() {
 // Opt in per repository. A session receipt is a display hint, never proof of integration.
 async function branchPanel(cwd, key, status) {
     const common = await gitDir(cwd, '--git-common-dir');
-    const prefix = (await readFile(join(common, 'hjs-hud-prefix'), 'utf8')).trim();
+    const prefix = (await exec('git',['config','--local','--get','hjs.hudPrefix'], {cwd,timeout:800})).stdout.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) return;
     const query = async (...args) => (await exec('git', ['--no-optional-locks', ...args],
         { cwd, timeout: 1200, maxBuffer: MIB })).stdout.trimEnd();

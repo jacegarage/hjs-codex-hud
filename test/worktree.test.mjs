@@ -90,7 +90,7 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     git('init','-q','-b','demo/main');
     git('commit','--allow-empty','-qm','基础提交','--no-gpg-sign');
     git('branch','demo/dev');
-    writeFileSync(join(repo,'.git','hjs-hud-prefix'),'demo');
+    git('config','--local','hjs.hudPrefix','demo');
     const read = async id=>(await gitForSession({cwd:repo,id})).panel;
     assert.equal((await read('empty')).back,'—');
     git('worktree','add','-q','-b','demo/fix/demo-测试-123456',tree);
