@@ -11,9 +11,9 @@ const { version, type, license, repository, engines, os } =
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const core = ['branches', 'branch-demo', 'cli', 'host', 'launcher', 'layout', 'pane', 'render', 'session-store', 'terminal', 'theme', 'tmux-setup', 'view-model'];
 const targets = {
-    claude: { command: 'cchud', label: 'Claude Code', modules: ['claude', 'status-config'] },
+    claude: { command: 'cchud', label: 'Claude Code', modules: ['claude', 'claude-pane', 'status-pane', 'status-config'] },
     codex: { command: 'cxhud', label: 'Codex', modules: ['codex-footer', 'demo', 'plugin-session', 'rollout', 'system', 'watch'] },
-    antigravity: { command: 'aghud', label: 'Antigravity', modules: ['agy-pane', 'antigravity', 'status-config'] },
+    antigravity: { command: 'aghud', label: 'Antigravity', modules: ['agy-pane', 'status-pane', 'antigravity', 'status-config'] },
 };
 const [target = 'all', dir = 'dist'] = process.argv.slice(2);
 if (target !== 'all' && !Object.hasOwn(targets, target)) throw new Error('Expected all, claude, codex or antigravity');
@@ -29,8 +29,9 @@ for (const [id, { command, label, modules }] of Object.entries(targets)) {
             name: 'hjs-' + id + '-hud', version, description: 'HJS Agent HUD for ' + label + ' CLI on macOS',
             type, license, repository, bin: { [command]: entry }, engines, os, private: true,
         };
+        if (id === 'claude') pkg.bin.ccx = 'bin/ccx.mjs';
         writeFileSync(join(stage, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-        const files = [entry, 'docs/index.html', 'LICENSE', 'README.md', 'CHANGELOG.md',
+        const files = [...Object.values(pkg.bin), 'docs/index.html', 'LICENSE', 'README.md', 'CHANGELOG.md',
             ...[...core, ...modules].map(name => 'src/' + name + '.mjs')];
         for (const file of files) {
             mkdirSync(dirname(join(stage, file)), { recursive: true });

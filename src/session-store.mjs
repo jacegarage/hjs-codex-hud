@@ -74,7 +74,7 @@ export async function waitControl(file) {
             await pause(250);
         }
     }
-    throw new Error('等待 Codex 启动超时。');
+    throw new Error('等待会话启动超时。');
 }
 
 export async function chooseSession(pid, cwd = process.cwd()) {

@@ -10,8 +10,8 @@ import { newControlDirectory, writeControl } from './session-store.mjs';
 const exec = promisify(execFile);
 export const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 
-async function panelHeight(columns) {
-    const ordinary = columns >= 100 ? 12 : 16;
+async function panelHeight(columns, reduction = 0) {
+    const ordinary = (columns >= 100 ? 12 : 16) - reduction;
     try {
         if ((await resolveGitView(process.cwd())).main) return ordinary + (columns>=100 ? 4 : 5);
     } catch { /* Normal workspace. */ }
@@ -25,14 +25,14 @@ async function cmux(file, args) {
     return stdout.trim();
 }
 
-async function resize(cmuxBin, workspace, source, target) {
+async function resize(cmuxBin, workspace, source, target, reduction) {
     for (let attempt = 0; attempt < 4; attempt += 1) {
         const { panes } = JSON.parse(await cmux(cmuxBin, ['--json', 'list-panes', '--workspace', workspace]));
         const upper = panes.find(pane => (pane.surface_ids ?? []).some(id =>
             id.toLowerCase() === source.toLowerCase()));
         const lower = panes.find(pane => pane.ref === target);
         if (upper && lower?.rows && lower.cell_height_points) {
-            const targetRows = await panelHeight(lower.columns);
+            const targetRows = await panelHeight(lower.columns, reduction);
             const pixels = Math.round((lower.rows - targetRows) * lower.cell_height_points);
             if (pixels > 0) {
                 await cmux(cmuxBin, ['resize-pane', '--workspace', workspace, '--pane', upper.id, '-D',
@@ -44,7 +44,7 @@ async function resize(cmuxBin, workspace, source, target) {
     }
 }
 
-export async function openHudPane(cmuxBin, workspace, source, entry, control) {
+export async function openHudPane(cmuxBin, workspace, source, entry, control, reduction) {
     const command = 'exec ' + [process.execPath, entry, '_watch', control].map(quote).join(' ');
     const result = JSON.parse(await cmux(cmuxBin, [
         '--json', 'new-split', 'down', '--workspace', workspace, '--surface', source,
@@ -52,7 +52,7 @@ export async function openHudPane(cmuxBin, workspace, source, entry, control) {
     ]));
     const surface = result.surface_id ?? result.surface_ref ?? result.panel_id;
     if (typeof surface !== 'string' || !surface) throw new Error('cmux 没有返回新 HUD 窗格的标识。');
-    const resized = resize(cmuxBin, workspace, source, result.pane_ref).catch(() => {});
+    const resized = resize(cmuxBin, workspace, source, result.pane_ref, reduction).catch(() => {});
     return { surface, resized };
 }
 
@@ -134,7 +134,7 @@ export function printDiagnostics(entries) {
 }
 
 // Existing multiplexers control only the pane in which the assistant was started.
-export async function paneBackend(env = process.env, policy = panePreference(env)) {
+export async function paneBackend(env = process.env, policy = panePreference(env), reduction = 0) {
     if (policy === 'inline') return;
     if (env.TMUX && /^%\d+$/.test(env.TMUX_PANE ?? '')) {
         const ownsServer = env.HJS_HUD_PRIVATE_TMUX_SOCKET === env.TMUX.split(',')[0];
@@ -150,7 +150,7 @@ export async function paneBackend(env = process.env, policy = panePreference(env
                         '#{pane_width} #{pane_height}']);
                     const [columns, rows] = size.split(' ').map(Number);
                     if (rows < 6) throw new Error('终端窗格太矮，无法显示独立 HUD。');
-                    const height = Math.min(await panelHeight(columns), Math.floor((rows - 1) / 2));
+                    const height = Math.min(await panelHeight(columns, reduction), Math.floor((rows - 1) / 2));
                     const surface = await run(['split-window', '-v', '-d', '-P', '-F', '#{pane_id}',
                         '-t', env.TMUX_PANE, '-l', String(height), '-c', process.cwd(),
                         process.execPath, entry, '_watch', control]);
@@ -175,7 +175,7 @@ export async function paneBackend(env = process.env, policy = panePreference(env
     const binary = workspace && source && await cmuxExecutable(env);
     if (binary) return {
         name: 'cmux',
-        open: (entry, control) => openHudPane(binary, workspace, source, entry, control),
+        open: (entry, control) => openHudPane(binary, workspace, source, entry, control, reduction),
         close: surface => closeHudPane(binary, workspace, surface),
     };
 }
@@ -293,7 +293,7 @@ function childStatus(child) {
     });
 }
 
-export async function launch(entry, { binary, env, argsFor, metadata = {}, split, forwardTitle = false, isolated = false, restartArgs = process.argv.slice(2) }) {
+export async function launch(entry, { binary, env, argsFor, metadata = {}, split, forwardTitle = false, isolated = false, heightReduction = 0, restartArgs = process.argv.slice(2) }) {
     const preference = panePreference(env);
     let backend;
     if (split && preference !== 'inline') {
@@ -313,14 +313,14 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
         }
         // An existing tmux owns this terminal. Never start a nested private server.
         try {
-            backend = await paneBackend(env, preference);
+            backend = await paneBackend(env, preference, heightReduction);
         } catch (error) {
             console.error('HUD: 无法连接终端分屏接口：' + error.message);
         }
     }
     if (split && !backend) console.error('HUD: 无可用的自动分屏，使用 Agent 内嵌状态栏。');
     const cwd = await realpath(process.cwd());
-    const directory = isolated ? await mkdtemp('/tmp/hjs-aghud-') : await newControlDirectory();
+    const directory = isolated ? await mkdtemp('/tmp/hjs-status-hud-') : await newControlDirectory();
     const control = join(directory, 'session.json');
     let surface;
     let child;

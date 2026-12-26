@@ -26,10 +26,17 @@ for pair in claude:cchud codex:cxhud antigravity:aghud; do
   node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig || p.bin[process.argv[2]] !== "bin/" + process.argv[2] + ".mjs" || p.os.join() !== "darwin") process.exit(1)' "$root/package.json" "$cmd"
   test "$("$entry" --version)" = "$version"
   "$entry" preview --plain --columns 120
-  if [[ "$id" != claude ]]; then "$entry" tmux status | grep -q Kitty; fi
+  "$entry" tmux status | grep -q Kitty
   "$entry" theme list > "$temp/themes-$id"
   test "$(wc -l < "$temp/themes-$id")" -eq 20
-  test "$(ls -1 "$root/bin" | wc -l)" -eq 1
+  if [[ "$id" = claude ]]; then
+    test "$(ls -1 "$root/bin" | wc -l)" -eq 2
+    if [[ "${2:-}" = --extract ]]; then shortcut="$root/bin/ccx.mjs"; else shortcut="$prefix/bin/ccx"; fi
+    test "$("$shortcut" --version)" = "$version"
+    "$shortcut" --help | grep -q 'ccx'
+  else
+    test "$(ls -1 "$root/bin" | wc -l)" -eq 1
+  fi
   src="$root/src"
   if [[ "$id" = claude ]]; then
     "$entry" install

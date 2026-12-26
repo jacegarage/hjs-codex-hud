@@ -112,7 +112,7 @@ test('a slow configuration result stays with its own reader scope', async () => 
 });
 
 test('only the reader calls common probes and the view has no host imports', () => {
-    for (const file of ['bin/cxhud', 'bin/aghud', 'src/watch', 'src/agy-pane', 'src/codex-footer',
+    for (const file of ['bin/cxhud', 'bin/aghud', 'src/watch', 'src/status-pane', 'src/agy-pane', 'src/claude-pane', 'bin/cchud', 'src/codex-footer',
         'src/layout', 'src/render', 'src/pane']) {
         const code = readFileSync(new URL('../' + file + '.mjs', import.meta.url), 'utf8');
         assert.doesNotMatch(code, /gitForSession|gitForProject|memoryForHost/);

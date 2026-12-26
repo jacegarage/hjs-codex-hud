@@ -115,7 +115,7 @@
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-claude-hud-0.9.0.tgz` | `cchud install` 后启动 Claude Code | 仅内嵌 |
+| `hjs-claude-hud-0.9.0.tgz` | `cchud install` 后启动 Claude Code | `ccx` 或 `cchud pane` |
 | `hjs-codex-hud-0.9.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
 | `hjs-antigravity-hud-0.9.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
 
@@ -155,6 +155,12 @@ agy
 ### Codex CLI
 
 ### Claude Code
+
+直接运行 `ccx` 打开下方独立窗格，`ccx --resume` 可恢复会话。它和 `cchud pane` 使用同一入口。普通 `claude` 保留原配置。分屏通过[本次启动的设置](https://code.claude.com/docs/en/cli-reference)转发状态，无需全局安装状态栏。已开启 HJS 扩展时继续使用专属统计。自带 `--settings` 或非交互 `-p` 时请直接运行 `claude`。
+
+独立窗格为活动信息留出固定区域，工具增减时上方对话区高度保持不变。宽屏常规 8 行，三分支 12 行，窄屏分别为 12 和 17 行，tmux 下最多约占一半。超出高度会提示隐藏行数。分屏失败回到内嵌。若手动关闭下窗格，下一次上报时在上方显示内嵌，退出 Claude 后自动回收本次面板。运行 `cchud doctor` 检查分屏条件。
+
+内嵌也支持 [refreshInterval](https://code.claude.com/docs/en/statusline)。独立窗格复用最近一次上报，在本机分别约每 3 秒检查 Git、每 1.5 秒更新内存。面板刷新不会反复启动统计插件，也不会自行查询服务端费用和额度。
 
 运行 `cchud preview --plain` 预览。安装本地包后运行 `cchud install`。已有状态栏时，只有显式传入 `--replace` 才会把旧设置保存为 Claude 配置目录下的 `cchud.previous.json` 并切换。卸载安装包前先运行 `cchud uninstall` 恢复。独立版读取宿主状态和当前会话日志末尾最多 512 KiB，工具统计只代表这段日志。
 
@@ -216,7 +222,7 @@ brew install --skip-link jacegarage/tap/hjs-codex-hud
 
 1. 运行 `cxhud doctor` 检查环境。可用 `cxhud preview --plain` 看示例。
 2. 在项目目录运行 `cxhud pane`，恢复上次会话可用 `cxhud pane resume --last`。旧版 0.3.2 请省略 pane。在会话日志产生前先显示本机信息和配置预览，当前会话用量待日志就绪后显示。
-3. 自动分屏优先使用具备完整 Kitty 键盘协议支持的私有 tmux，自动设置下方 HUD 高度（宽屏 12 行，窄屏 16 行），退出后回收。已在 tmux 中时，使用对应已有会话连接，避免嵌套。专用 tmux 不可用时直接使用内嵌状态栏。Warp 的原生自动布局仍只支持等分，故不可自动缩成小 HUD；用户可手动创建原生分屏并调整高度。内嵌模式显式入口为 `cxhud inline` 或 `aghud inline`。
+3. 自动分屏优先使用具备完整 Kitty 键盘协议支持的私有 tmux，自动设置下方 HUD 高度（Codex 和 Antigravity 常规宽屏 12 行、窄屏 16 行，Claude 高度见上文），退出后回收。已在 tmux 中时，使用对应已有会话连接，避免嵌套。专用 tmux 不可用时直接使用内嵌状态栏。Warp 的原生自动布局仍只支持等分，故不可自动缩成小 HUD；用户可手动创建原生分屏并调整高度。内嵌模式显式入口为 `cxhud inline` 或 `aghud inline`。
    HUD 自动创建的专用 tmux 禁用所有 tmux 键盘快捷键，保留鼠标选择和复制。Agent 窗格可以滚动，HUD 窗格不响应滚轮。单按 Control+B 即可向左移动一格。已有的个人 tmux 保留原来的前缀和快捷键。升级后重新打开 HUD 分屏即可生效。
 4. 新电脑若安装的 tmux 不支持完整 Kitty 键盘协议，会自动回退，避免按键丢失。需要 tmux 分屏时，可使用下面的安装入口。只修改 HUD 自身的二进制选择，不覆盖系统 tmux：
 

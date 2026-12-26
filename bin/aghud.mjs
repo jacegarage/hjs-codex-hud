@@ -3,7 +3,7 @@ import { demoGit } from '../src/branch-demo.mjs';
 import { paneDiagnostics, printDiagnostics } from '../src/launcher.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { antigravitySession, demoAntigravity, readStatus } from '../src/antigravity.mjs';
+import { antigravitySession, demoAntigravity } from '../src/antigravity.mjs';
 import { renderHud } from '../src/render.mjs';
 import { createHudReader, toViewModel } from '../src/view-model.mjs';
 import { bindWorktree, terminalKey } from '../src/host.mjs';
@@ -11,7 +11,8 @@ import { loadTheme } from '../src/theme.mjs';
 import { configureTheme, width, version } from '../src/cli.mjs';
 import { configureTmux } from '../src/tmux-setup.mjs';
 import { configureStatus } from '../src/status-config.mjs';
-import { forward, launchAgy, watchAgy } from '../src/agy-pane.mjs';
+import { launchAgy } from '../src/agy-pane.mjs';
+import { forward, readStatus, watchStatus } from '../src/status-pane.mjs';
 import { waitControl } from '../src/session-store.mjs';
 
 async function status(args, demo, socket) {
@@ -58,7 +59,7 @@ async function main([command, ...args]) {
     }
     if (!command || command === 'pane') return launchAgy(fileURLToPath(import.meta.url), args);
     if (command === 'inline') return launchAgy(fileURLToPath(import.meta.url), args, false);
-    if (command === '_watch' && args.length === 1) return watchAgy(await waitControl(args[0]));
+    if (command === '_watch' && args.length === 1) return watchStatus(await waitControl(args[0]), 'Antigravity');
     if (command === '_send' && args.length === 1) return status([], false, args[0]);
     if (command === 'status' || command === 'preview') return status(args, command === 'preview');
     if (command === 'theme') return configureTheme(args);

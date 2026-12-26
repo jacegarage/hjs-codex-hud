@@ -63,18 +63,6 @@ export function antigravitySession(payload, now = new Date()) {
     };
 }
 
-export async function readStatus(stream) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of stream) {
-        const bytes = Buffer.from(chunk);
-        size += bytes.length;
-        if (size > 1024 * 1024) throw new Error('状态栏输入过大');
-        chunks.push(bytes);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-}
-
 // Sample follows the statusLine protocol. The CLI adapter handles previews and live input alike.
 export function demoAntigravity() {
     return {

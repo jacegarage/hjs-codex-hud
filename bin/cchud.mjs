@@ -9,7 +9,26 @@ import { renderHud } from '../src/render.mjs';
 import { loadTheme } from '../src/theme.mjs';
 import { configureStatus } from '../src/status-config.mjs';
 
+import { forward, readStatus, watchStatus } from '../src/status-pane.mjs';
+import { waitControl } from '../src/session-store.mjs';
+import { claudeReader, launchClaude } from '../src/claude-pane.mjs';
+import { configureTmux } from '../src/tmux-setup.mjs';
+import { paneDiagnostics, printDiagnostics } from '../src/launcher.mjs';
+
 async function main([command,...args]) {
+    if (command === 'pane') {
+        process.exitCode = await launchClaude(fileURLToPath(import.meta.url),args);
+        return;
+    }
+    if (command === 'doctor') return printDiagnostics(await paneDiagnostics());
+    if (command === 'tmux') return console.log(await configureTmux(args));
+    if (command === '_watch' && args.length === 1)
+        return watchStatus(await waitControl(args[0]),'Claude Code',claudeReader);
+    let socket;
+    if (command === '_send' && args.length) {
+        socket = args.shift();
+        command = 'status';
+    }
     if (command === '--version') return console.log(version);
     if (command === 'theme') return configureTheme(args);
     if (['install','uninstall'].includes(command)) {
@@ -18,7 +37,7 @@ async function main([command,...args]) {
             {claude:true,replace:args.includes('--replace'),extras:args.includes('--extras')}));
     }
     if (!command || ['--help','-h'].includes(command))
-        return console.log('cchud preview | status [--plain] [--columns 120] | theme list|show|set|import | install [--replace] [--extras] | uninstall');
+        return console.log('ccx [Claude 参数] | cchud pane | doctor | tmux status | preview | status [--plain] [--columns 120] | theme list|show|set|import | install [--replace] [--extras] | uninstall');
     if (!['status','preview'].includes(command)) throw Error('未知命令，请运行 cchud --help。');
     const {values} = parseArgs({args, options:{extras:{type:'boolean'},plain:{type:'boolean'}, columns:{type:'string'}}});
     const columns = values.columns ? width(values.columns) : Math.max(12,Math.min(400,(Number(process.env.COLUMNS)||process.stdout.columns||110)-4));
@@ -28,14 +47,9 @@ async function main([command,...args]) {
             context_window:{used_percentage:37},rate_limits:{five_hour:{used_percentage:21},seven_day:{used_percentage:48}}}),
             {git:demoGit('advanced')});
     } else {
-        let text = '';
-        process.stdin.setEncoding('utf8');
-        for await (const chunk of process.stdin) {
-            text += chunk;
-            if (text.length > 1024*1024) throw Error('状态数据过大。');
-        }
         let input;
-        try { input = JSON.parse(text); } catch { throw Error('状态数据不是有效 JSON。'); }
+        try { input = await readStatus(process.stdin); }
+        catch (error) { throw error instanceof SyntaxError ? Error('状态数据不是有效 JSON。') : error; }
         if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('状态数据格式不正确。');
         const data = claudeData(input);
         if (values.extras) supplement = await claudeExtras(input,columns);
@@ -49,8 +63,13 @@ async function main([command,...args]) {
             data.started = undefined;
         } else if (values.extras) data.turn = 'Claude 扩展不可用，请检查原插件或运行 cchud uninstall';
         const current = input.context_window?.current_usage;
-        vm = await createHudReader()({...data,...activity,title:data.title || activity.title});
-        vm.activity.claude = claudeGroups(supplement,current,vm.usage.tokens);
+        const snapshot = {...data,...activity,observedAt:Date.now(),title:data.title || activity.title,
+            claude:claudeGroups(supplement,current,toViewModel(data).usage.tokens)};
+        if (socket) {
+            if (await forward(socket,snapshot)) return;
+            snapshot.turn = '面板已断开，当前使用内嵌 HUD';
+        }
+        vm = await claudeReader(createHudReader())(snapshot);
     }
     const theme = loadTheme();
     const ansi = !values.plain && !process.env.NO_COLOR;
