@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { claudeData, sessionActivity, claudeExtras } from '../src/claude.mjs';
+import { claudeData, sessionActivity, claudeExtras, claudeGroups } from '../src/claude.mjs';
 import { configureTheme, version, width } from '../src/cli.mjs';
 import { createHudReader, toViewModel } from '../src/view-model.mjs';
 import { demoGit } from '../src/branch-demo.mjs';
@@ -49,15 +49,11 @@ async function main([command,...args]) {
             data.started = undefined;
         } else if (values.extras) data.turn = 'Claude 扩展不可用，请检查原插件或运行 cchud uninstall';
         const current = input.context_window?.current_usage;
-        const cache = [current?.cache_read_input_tokens,current?.cache_creation_input_tokens];
-        if (cache.every(Number.isFinite) && cache.some(n=>n>0)) {
-            supplement = [...(supplement ?? []),'本轮缓存读取 '+cache[0]+' · 写入 '+cache[1]];
-        }
         vm = await createHudReader()({...data,...activity,title:data.title || activity.title});
+        vm.activity.claude = claudeGroups(supplement,current,vm.usage.tokens);
     }
     const theme = loadTheme();
     const ansi = !values.plain && !process.env.NO_COLOR;
-    vm.activity.supplement = supplement;
     console.log(renderHud(vm,{columns,theme,embedded:true,ansi}));
 }
 main(process.argv.slice(2)).catch(error=>{console.error('cchud: '+error.message); process.exitCode=1;});

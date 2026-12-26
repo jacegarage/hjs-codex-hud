@@ -153,7 +153,10 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
         projectGit.push(run(' · 独立目录 (worktree)',theme.context,true));
     }
     if (git?.notice) projectGit.push(run(' · '+git.notice,theme.warning,true));
-    const heading = [model, projectGit];
+    const cc = activity.claude;
+    const segments = (lines, color) => (lines ?? []).flatMap(line =>
+        line.split(' │ ').map(part=>[run(part,part.startsWith('⚠') ? theme.warning : color)]));
+    const heading = [model, projectGit,...segments(cc?.identity,theme.label)];
     if (session.startup && workspace.hostname) heading.push([run(workspace.hostname, theme.label)]);
     const title = compact ? '' : safeText(session.title).trim();
     if (title) {
@@ -219,12 +222,23 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
             run(' ' + percent + '% (' + formatBytes(memory.used) + '/' + formatBytes(memory.total) + ')', color)];
         // Keep a second quota timestamp without adding another row for memory.
         const last = rows.at(-1);
-        if (!compact && metersEnd - stateEnd > 1 && rows.length === metersEnd &&
+        if (!compact && metersEnd - stateEnd > (cc ? 0 : 1) && rows.length === metersEnd &&
             widthOf(last) + separator.width + widthOf(ram) <= columns) {
             last.push(separator, ...ram);
         } else {
             add(ram);
         }
+    }
+
+    if (cc) {
+        for (const group of segments(cc.hit,theme.context)) {
+            const last = rows.at(-1);
+            if (rows.length>stateEnd && widthOf(last)+separator.width+widthOf(group)<=columns)
+                last.push(separator,...group);
+            else add(group);
+        }
+        const [filled,empty] = BAR_STYLES[theme.barStyle] ?? BAR_STYLES.e;
+        add(...segments(cc.quota.map(text=>text.replaceAll('█',filled).replaceAll('░',empty)),theme.usage));
     }
 
     add(...[[config.instructions, 'AGENTS.md'], [config.mcp, 'MCP'], [config.hooks, '钩子']]
@@ -248,25 +262,31 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
     );
 
     const tokens = usage.tokens;
-    if (tokens) {
+    if (tokens || cc?.read || cc?.write) {
         const entries = [
-            ['Token', tokens.total, theme.project],
-            ['输入', tokens.input, theme.gitBranch],
-            ['缓存', tokens.cached, theme.gitBranch],
-            ['输出', tokens.output, theme.gitBranch],
+            ['Token', tokens?.total, theme.project],
+            ['输入', tokens?.input, theme.gitBranch],
+            ['缓存', tokens?.cached, theme.gitBranch],
+            ['输出', tokens?.output, theme.gitBranch],
         ];
         const groups = entries.filter(([, value]) => Number.isFinite(value))
             .map(([label, value, color]) => field(label, formatNumber(value), color));
-        add(...groups);
+        if (cc && (cc.read || cc.write)) {
+            const parts = [['新输入',cc.fresh],['缓存读',cc.read],['写',cc.write]]
+                .filter(([,n])=>Number.isFinite(n)).map(([key,n])=>key+' '+formatNumber(n));
+            groups.push([run('本轮',theme.label),run(parts.join(' · '),theme.context)]);
+        }
+        add(...groups,...segments(cc?.cache,theme.label));
+    } else if (cc) {
+        add(...segments(cc.cache,theme.label));
     }
 
     if (session.startup && !tokens) add(field('Token', '—', theme.label));
 
     if (usage.compactions > 0) add(field('压缩次数', String(usage.compactions)));
-    for (const line of activity.supplement ?? []) {
-        const [filled,empty] = BAR_STYLES[theme.barStyle] ?? BAR_STYLES.e;
-        const text = safeText(line).replaceAll('█',filled).replaceAll('░',empty);
-        add([run(text,text.startsWith('⚠') ? theme.warning : text.includes('%') ? theme.usage : theme.project)]);
+    if (cc) {
+        add(...segments(cc.cost,theme.gitBranch),...segments(cc.time,theme.label));
+        add(...segments(cc.environment,theme.label),...segments(cc.activity,theme.project));
     }
     if (!compact) return rows;
 

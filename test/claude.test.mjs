@@ -88,3 +88,23 @@ test('基线、集成、主线的短号按显示列对齐',async()=>{
         if(width>=80) assert.match(lines[0],/基于 643d5c28（jace\/dev）/);
     }
 });
+
+test('Claude 宽屏归类、窄屏换行、保留未知字段与本轮缓存',async()=>{
+    const {claudeGroups}=await import('../src/claude.mjs');
+    const {buildRows}=await import('../src/layout.mjs');
+    const vm=toViewModel({host:'Claude Code',model:'Claude Test',context:5,cwd:'/demo/project',
+        tokens:{input_tokens:54643,output_tokens:197}},{git:demoGit('empty'),memory:{percent:75,used:18*2**30,total:24*2**30}});
+    vm.activity.claude=claudeGroups(['CC v2.1.353 │ Claude Pro │ Demo','费用 $0.0069 | 今日 $0.0069',
+        '缓存 ⏱ 至 GMT+8 03:01:06','缓存命中 0.0%','1 CLAUDE.md │ 14 钩子 │ style: default',
+        '开始: 2026-12-27 02:55 │ 上次回复: 0s 前','词元 55k (输入: 2, 输出: 197, 缓存: 55k)','扩展字段'],
+        {input_tokens:2,cache_read_input_tokens:0,cache_creation_input_tokens:54641},vm.usage.tokens);
+    for (const columns of [44,80,110,120,155]){
+        const rows=buildRows(vm,{theme:loadTheme(),columns});
+        const text=rows.map(row=>row.map(x=>x.text).join('')).join('\n');
+        if(columns===120) assert.equal(rows.length,9);
+        assert.ok(rows.every(row=>row.reduce((n,x)=>n+x.width,0)<=columns));
+        if(columns>=110) assert.ok(rows.length<=9,columns+' cols: '+rows.length);
+        assert.doesNotMatch(text,/词元 55k/);
+        for (const value of ['缓存读 0','Claude Pro','14 钩子','扩展字段','今日','内存','上次回复']) assert.ok(text.replaceAll('\n','').includes(value),value);
+    }
+});

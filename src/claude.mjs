@@ -99,3 +99,26 @@ export async function claudeExtras(input, columns, folder = process.env.CLAUDE_C
         child.stdin.end(JSON.stringify({...input,session_name:undefined}));
     });
 }
+
+// The companion supplies display strings. Keep unfamiliar/localized fields visible.
+export function claudeGroups(lines = [], current, totals) {
+    const groups = {identity:[], quota:[], cost:[], cache:[], hit:[], time:[], environment:[], activity:[]};
+    for (const raw of lines) {
+        const line = label(raw).replace(/\s+[|│]\s+/gu,' │ ');
+        if (!line) continue;
+        if (/^(词元|Tokens?)\s+[\d.,]/i.test(line) && Number.isFinite(totals?.total) &&
+            Number.isFinite(current?.cache_creation_input_tokens) && Number.isFinite(current?.cache_read_input_tokens)) continue;
+        const key = /^(CC v|Claude Code v)/i.test(line) ? 'identity'
+            : /^(费用|Cost|今日|Today)|[$¥]\d/.test(line) ? 'cost'
+            : /^(缓存命中|Cache hit)/i.test(line) ? 'hit'
+            : /^(缓存|Prompt cache|Cache )/i.test(line) ? 'cache'
+            : /^(开始|上次回复|Started|Last response)/i.test(line) ? 'time'
+            : /CLAUDE\.md|钩子|hooks|style:/.test(line) ? 'environment'
+            : /[█░]|^(用量|本周|Usage|Weekly)/i.test(line) ? 'quota' : 'activity';
+        groups[key].push(line);
+    }
+    groups.read = count(current?.cache_read_input_tokens);
+    groups.write = count(current?.cache_creation_input_tokens);
+    groups.fresh = count(current?.input_tokens);
+    return groups;
+}
