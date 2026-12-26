@@ -116,3 +116,28 @@ export async function saveTheme(custom, env = process.env) {
 export function rgb(hexColor) {
     return [1, 3, 5].map(offset => parseInt(hexColor.slice(offset, offset + 2), 16));
 }
+
+// Keep role hues recognizable across brand palettes. Test against every gradient stop.
+export function branchPalette(theme) {
+    const luminance = channels => channels.reduce((total, value, i) => {
+        const v = value / 255;
+        return total + [0.2126,0.7152,0.0722][i] * (v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4);
+    },0);
+    const backgrounds = theme.gradient.stops.map(stop=>luminance(rgb(stop)));
+    const contrast = channels => {
+        const l = luminance(channels);
+        return Math.min(...backgrounds.map(b=>(Math.max(l,b)+0.05)/(Math.min(l,b)+0.05)));
+    };
+    const dark = contrast([255,255,255]) > contrast([0,0,0]);
+    const mix = (a,b,f) => a.map((v,i)=>Math.round(v*(1-f)+b[i]*f));
+    const accessible = (base,accent) => {
+        const source = mix(rgb(base),rgb(accent),0.22);
+        const end = Array(3).fill(dark?255:0);
+        let value = source;
+        for (let i=1;i<=20 && contrast(value)<4.5;i++) value = mix(source,end,i/20);
+        return '#'+value.map(c=>c.toString(16).padStart(2,'0')).join('');
+    };
+    const hues = dark ? ['#62e1e9','#c7a4ff','#86b8ff','#7edda5'] : ['#006b77','#6941a5','#254da0','#127146'];
+    return [...hues.map((h,i)=>accessible(h,[theme.context,theme.project,theme.git,theme.context][i])),
+        ...[theme.warning,theme.critical,theme.label].map(x=>accessible(x,x))];
+}

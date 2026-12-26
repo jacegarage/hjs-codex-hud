@@ -10,6 +10,15 @@ import { newControlDirectory, writeControl } from './session-store.mjs';
 const exec = promisify(execFile);
 export const quote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 
+async function panelHeight(columns) {
+    const ordinary = columns >= 100 ? 12 : 16;
+    try {
+        const {stdout} = await exec('git',['config','--local','--get','hjs.hudPrefix'],{timeout:800});
+        if (/^[a-zA-Z0-9_-]+$/.test(stdout.trim())) return ordinary + (columns>=100 ? 4 : 5);
+    } catch { /* Normal workspace. */ }
+    return ordinary;
+}
+
 async function cmux(file, args) {
     const { stdout } = await exec(file, args, {
         env: { ...process.env, CMUX_QUIET: '1' }, timeout: 4000,
@@ -24,7 +33,7 @@ async function resize(cmuxBin, workspace, source, target) {
             id.toLowerCase() === source.toLowerCase()));
         const lower = panes.find(pane => pane.ref === target);
         if (upper && lower?.rows && lower.cell_height_points) {
-            const targetRows = lower.columns >= 100 ? 12 : 16;
+            const targetRows = await panelHeight(lower.columns);
             const pixels = Math.round((lower.rows - targetRows) * lower.cell_height_points);
             if (pixels > 0) {
                 await cmux(cmuxBin, ['resize-pane', '--workspace', workspace, '--pane', upper.id, '-D',
@@ -142,7 +151,7 @@ export async function paneBackend(env = process.env, policy = panePreference(env
                         '#{pane_width} #{pane_height}']);
                     const [columns, rows] = size.split(' ').map(Number);
                     if (rows < 6) throw new Error('终端窗格太矮，无法显示独立 HUD。');
-                    const height = Math.min(columns >= 100 ? 12 : 16, Math.floor((rows - 1) / 2));
+                    const height = Math.min(await panelHeight(columns), Math.floor((rows - 1) / 2));
                     const surface = await run(['split-window', '-v', '-d', '-P', '-F', '#{pane_id}',
                         '-t', env.TMUX_PANE, '-l', String(height), '-c', process.cwd(),
                         process.execPath, entry, '_watch', control]);

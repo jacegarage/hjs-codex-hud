@@ -116,3 +116,21 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     git('commit','--allow-empty','-qm','其他工作','--no-gpg-sign');
     assert.match((await read('active')).publish,/分叉/);
 });
+
+test('所有预设的三分支文字与背景保持对比，短号紧随时间', async ()=>{
+    const {themePreset,themeCatalog,branchPalette,rgb}=await import('../src/theme.mjs');
+    const {branchRows}=await import('../src/layout.mjs');
+    const lum = hex => rgb(hex).reduce((t,v,i)=>t+[.2126,.7152,.0722][i]*(v<11?v/3294.6:((v/255+.055)/1.055)**2.4),0);
+    for(const name of Object.keys(themeCatalog())) for(const mode of ['light','dark']){
+        const theme=themePreset(name,mode);
+        const palette=branchPalette(theme);
+        assert.equal(new Set(palette.slice(0,3)).size,3);
+        for(const fg of palette) for(const bg of theme.gradient.stops){
+            const [lo,hi]=[lum(fg),lum(bg)].sort((a,b)=>a-b);
+            assert.ok((hi+.05)/(lo+.05)>=4.5,name+mode+fg+bg);
+        }
+        const task={name:'demo/fix/audio',state:'干净',id:'12345678abcdef',time:Date.now(),subject:'fix(audio): 恢复音量控制'};
+        const text=branchRows({task,back:'—',publish:'—',cache:'—'},120,theme,new Date())[0].map(r=>r.text).join('');
+        assert.match(text,/\d\d:\d\d 12345678 恢复音量控制/);
+    }
+});

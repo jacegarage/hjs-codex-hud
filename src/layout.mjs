@@ -1,5 +1,5 @@
 import { safeText, terminalCells, textWidth } from './terminal.mjs';
-import { BAR_STYLES } from './theme.mjs';
+import { BAR_STYLES, branchPalette } from './theme.mjs';
 
 function run(text, color, bold = false) {
     text = safeText(text);
@@ -296,9 +296,8 @@ function fitText(value, limit) {
 // Each row owns its status. Relationships live on a separate line, never on a branch.
 export function branchRows(panel, columns, theme, now, compact = false) {
     const {task, development, stable, back, publish, cache} = panel;
-    const light = parseInt(theme.label.slice(1,3),16) < 128;
-    const colors = light ? ['#006B77','#6941A5','#254DA0','#127146'] :
-        ['#62E1E9','#C7A4FF','#86B8FF','#7EDDA5'];
+    const colors = branchPalette(theme);
+    theme = {...theme, warning:colors[4],critical:colors[5],label:colors[6]};
     const ink = s => /^!/.test(s) ? theme.critical : /^(待|改动|落后|\?)/.test(s) ? theme.warning :
         /^(✓|=|干净)/.test(s) ? colors[3] : theme.label;
     const entries = [['任务',task],['开发',development],['主线',stable]];
@@ -331,9 +330,12 @@ export function branchRows(panel, columns, theme, now, compact = false) {
                     line.push(run(stamp+' ',theme.label));
                     room -= textWidth(stamp)+1;
                 }
-                const hash = room>=23 ? '  '+item.id.slice(0,8) : '';
-                line.push(run(pad(fitText(item.subject,room-hash.length),room-hash.length),theme.label),
-                    run(hash,colors[i]));
+                const subject = item.subject.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i,'') || item.subject;
+                if (room>=22) {
+                    line.push(run(item.id.slice(0,8)+' ',colors[i]));
+                    room -= 9;
+                }
+                line.push(run(fitText(subject,room),theme.label));
             }
         }
         rows.push(...wrapGroup(line,columns));
