@@ -38,10 +38,10 @@ export function renderPane(data, { theme, graphics, ansi, now } = {}) {
 export async function watchPane(control, read, { host, useAlternateScreen = false, delay = 1800 }) {
     if (!process.stdout.isTTY) throw new Error('实时 HUD 需要终端。可用 render 输出单次状态。');
     const env = { ...process.env };
-    if (control.graphics !== undefined) env.HJS_CODEX_HUD_GRAPHICS = control.graphics;
+    if (control.graphics !== undefined) env.HJS_AGENT_HUD_GRAPHICS = control.graphics;
     if (control.noColor !== undefined) env.NO_COLOR = control.noColor;
     if (control.xdgConfigHome) env.XDG_CONFIG_HOME = control.xdgConfigHome;
-    if (control.theme) env.HJS_CODEX_HUD_THEME = control.theme;
+    if (control.theme) env.HJS_AGENT_HUD_THEME = control.theme;
     let theme = loadTheme(paneEnvironment(env));
     const graphics = supportsGraphics(env);
     const ansi = env.NO_COLOR === undefined;

@@ -14,7 +14,7 @@ export function running(pid) {
 }
 
 async function registry() {
-    const root = join(await realpath(tmpdir()), 'hjs-codex-hud-' + process.getuid());
+    const root = join(await realpath(tmpdir()), 'hjs-agent-hud-' + process.getuid());
     await mkdir(root, { mode: 0o700 }).catch(error => {
         if (error.code !== 'EEXIST') throw error;
     });

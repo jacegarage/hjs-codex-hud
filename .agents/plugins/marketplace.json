@@ -2,7 +2,7 @@
   "name": "jacegarage",
   "interface": {"displayName": "Jace Garage"},
   "plugins": [{
-    "name": "hjs-codex-hud",
+    "name": "hjs-agent-hud",
     "source": {"source": "local", "path": "./"},
     "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
     "category": "Productivity"

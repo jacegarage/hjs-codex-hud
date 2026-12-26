@@ -77,7 +77,7 @@ async function preview(args) {
 
 async function doctor() {
     const [codex, cmux, git, tmux, diagnostics] = await Promise.all([
-        executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'),
+        executable(process.env.HJS_AGENT_HUD_CODEX_BIN ?? 'codex'), cmuxExecutable(), executable('git'),
         executable('tmux'), paneDiagnostics(),
     ]);
     const platform = process.platform === 'darwin';
@@ -117,7 +117,7 @@ async function main(args) {
             await runSessionHook(fileURLToPath(import.meta.url));
         } catch (error) {
             // HUD errors must never interrupt a Codex session.
-            if (process.env.HJS_CODEX_HUD_DEBUG === '1') console.error('cxhud: ' + error.message);
+            if (process.env.HJS_AGENT_HUD_DEBUG === '1') console.error('cxhud: ' + error.message);
         }
         return;
     }
@@ -126,10 +126,10 @@ async function main(args) {
     const pane = command === 'pane' || (command !== 'inline' && process.env.HJS_HUD_MODE !== 'inline');
     const flags = command === 'pane' || command === 'inline' || command === '--' ? rest : args;
     if (!process.stdin.isTTY) throw new Error('启动交互式 Codex 需要终端。');
-    const binary = await executable(process.env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex');
+    const binary = await executable(process.env.HJS_AGENT_HUD_CODEX_BIN ?? 'codex');
     if (!binary) throw new Error('没有找到 codex，请运行 cxhud doctor 检查。');
-    const env = { ...process.env, CODEX_HOME: codexHome(), HJS_CODEX_HUD_LAUNCHER: '1' };
-    const manualPane = pane && env.HJS_CODEX_HUD_NO_SPLIT === '1';
+    const env = { ...process.env, CODEX_HOME: codexHome(), HJS_AGENT_HUD_LAUNCHER: '1' };
+    const manualPane = pane && env.HJS_AGENT_HUD_NO_SPLIT === '1';
     return launch(entry, {
         binary, env, forwardTitle: true, argsFor: directory => ['--no-daemon', ...((directory || manualPane) ? [] : footerArgs(entry)), ...flags],
         metadata: { home: env.CODEX_HOME, codex: binary }, split: pane && !manualPane,

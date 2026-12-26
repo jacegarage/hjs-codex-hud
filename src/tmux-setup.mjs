@@ -11,7 +11,7 @@ import { privateTmuxConfigPath, privateTmuxExecutable, tmuxSupportsKitty } from 
 const exec = promisify(execFile);
 export const TMUX_KITTY_COMMIT = 'f97f65247cce4dd380d29273e223effdd41e474a';
 const upstream = 'https://github.com/tmux/tmux.git';
-const candidateRoot = env => join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'hjs-codex-hud', 'tmux');
+const candidateRoot = env => join(env.XDG_DATA_HOME || join(homedir(), '.local', 'share'), 'hjs-agent-hud', 'tmux');
 
 async function saveBinary(binary, env) {
     const file = privateTmuxConfigPath(env);
@@ -99,7 +99,7 @@ async function installBinary(env) {
 }
 
 async function releaseFile(name) {
-    const url = `https://github.com/jacegarage/hjs-codex-hud/releases/download/v${version}-hubery/${name}`;
+    const url = `https://github.com/jacegarage/hjs-agent-hud/releases/download/v${version}-hubery/${name}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new Error(`发行附件下载失败（HTTP ${response.status}）：${name}`);
     return Buffer.from(await response.arrayBuffer());

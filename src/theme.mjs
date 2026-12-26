@@ -27,15 +27,15 @@ export const E4B = Object.freeze({
 const hex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
 export function themePath(env = process.env) {
-    return resolve(env.HJS_CODEX_HUD_THEME ?? join(env.XDG_CONFIG_HOME || join(homedir(), '.config'),
-        'hjs-codex-hud', 'theme.json'));
+    return resolve(env.HJS_AGENT_HUD_THEME ?? join(env.XDG_CONFIG_HOME || join(homedir(), '.config'),
+        'hjs-agent-hud', 'theme.json'));
 }
 
 // Both agents share a base palette. A separate pane palette is optional.
 export function paneEnvironment(env = process.env, writing = false) {
-    if (env.HJS_CODEX_HUD_THEME) return env;
+    if (env.HJS_AGENT_HUD_THEME) return env;
     const path = join(dirname(themePath(env)), 'pane.json');
-    return writing || existsSync(path) ? { ...env, HJS_CODEX_HUD_THEME: path } : env;
+    return writing || existsSync(path) ? { ...env, HJS_AGENT_HUD_THEME: path } : env;
 }
 
 export function loadTheme(env = process.env) {
@@ -44,7 +44,7 @@ export function loadTheme(env = process.env) {
     try {
         custom = JSON.parse(readFileSync(path, 'utf8'));
     } catch (error) {
-        if (!env.HJS_CODEX_HUD_THEME && error.code === 'ENOENT') return E4B;
+        if (!env.HJS_AGENT_HUD_THEME && error.code === 'ENOENT') return E4B;
         throw new Error(`无法读取 HUD 主题 ${path}`, { cause: error });
     }
 

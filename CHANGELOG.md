@@ -1,5 +1,24 @@
 # 更新记录
 
+## 0.6.0
+
+- 将项目仓库、本机配置/数据/临时目录、环境变量前缀与 Codex 插件标识统一更名为 `hjs-agent-hud`：
+  - 仓库与下载源：`jacegarage/hjs-agent-hud`
+  - 本机目录：`~/.config/hjs-agent-hud`、`~/.local/share/hjs-agent-hud`、`/tmp/hjs-agent-hud-<uid>`
+  - 环境变量：`HJS_AGENT_HUD_THEME`、`HJS_AGENT_HUD_GRAPHICS`、`HJS_AGENT_HUD_CODEX_BIN`、`HJS_AGENT_HUD_DEBUG`、`HJS_AGENT_HUD_LAUNCHER`、`HJS_AGENT_HUD_NO_SPLIT`
+  - Codex 插件标识：`hjs-agent-hud@jacegarage`
+- 发布产物继续保留按宿主拆分的两个独立安装包 `hjs-codex-hud-0.6.0.tgz`（`cxhud`）与 `hjs-antigravity-hud-0.6.0.tgz`（`aghud`）。
+
+### 选择安装包
+
+| 附件 | 用途与安装方式 |
+|---|---|
+| `hjs-codex-hud-0.6.0.tgz` | 两种 Mac 架构通用。使用 Codex 时执行 `npm install -g ./hjs-codex-hud-0.6.0.tgz`。 |
+| `hjs-antigravity-hud-0.6.0.tgz` | 两种 Mac 架构通用。使用 Antigravity 时执行 `npm install -g ./hjs-antigravity-hud-0.6.0.tgz`。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac 可选分屏组件。运行 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选分屏组件。运行同一安装命令自动选择，两个 HUD 共用。 |
+| `SHA256SUMS.txt` | 两种架构共用的校验清单，无需安装。下载全部四个包后运行 `shasum -a 256 -c SHA256SUMS.txt`。 |
+
 ## 0.5.10
 
 - 修复在 Warp 终端中通过 `aghud` / `cxhud` 专用 tmux 分屏运行时，`Command+左/右`、`Command+Backspace`、`Command+Delete` 编辑快捷键失效的问题：在 Warp 环境下将私有 tmux 收到的 Kitty `s-Left`、`s-Right`、`s-BSpace`、`s-DC` 转译为标准终端编辑键 `Ctrl+A`、`Ctrl+E`、`Ctrl+U`、`Ctrl+K`，保留 `Shift+Enter` 与 cmux 原有行为。

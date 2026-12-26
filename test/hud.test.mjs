@@ -174,12 +174,12 @@ test('custom theme accepts a palette override and an explicit plain background',
     const directory = await temp(t);
     const themeFile = join(directory, 'theme.json');
     await writeFile(themeFile, JSON.stringify({ model: '#ff0000', gradient: null }));
-    const theme = loadTheme({ HJS_CODEX_HUD_THEME: themeFile });
+    const theme = loadTheme({ HJS_AGENT_HUD_THEME: themeFile });
     assert.equal(theme.model, '#ff0000');
     assert.equal(theme.context, E4B.context);
     assert.equal(theme.gradient, null);
     await writeFile(themeFile, JSON.stringify({ model: 'red' }));
-    assert.throws(() => loadTheme({ HJS_CODEX_HUD_THEME: themeFile }), /#RRGGBB/);
+    assert.throws(() => loadTheme({ HJS_AGENT_HUD_THEME: themeFile }), /#RRGGBB/);
 });
 
 test('manual terminal mode locates a live same-directory managed session', async t => {
@@ -196,7 +196,7 @@ test('manual terminal mode locates a live same-directory managed session', async
 test('theme commands share the gallery and reject changes before replacing the live theme', async t => {
     const directory = await temp(t);
     const path = join(directory, 'theme.json');
-    const env = { HJS_CODEX_HUD_THEME: path };
+    const env = { HJS_AGENT_HUD_THEME: path };
     for (const id of Object.keys(themeCatalog())) {
         for (const mode of ['light', 'dark']) assert.equal(themePreset(id + 'e', mode).barStyle, 'e');
     }

@@ -221,7 +221,7 @@ function configurationCounts(codex, cwd, home, startup) {
             pending.delete(reply?.id);
             if (!pending.size) finish();
         });
-        send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'hjs_codex_hud', version: '0.1.0' } } });
+        send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'hjs_agent_hud', version: '0.1.0' } } });
     });
 }
 

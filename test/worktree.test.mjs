@@ -43,7 +43,7 @@ test('分屏 HUD 按会话切换分支和变更，回收后恢复启动目录', 
     const cli = (name, args, cwd, input, env) => execFileSync(process.execPath, [
         fileURLToPath(new URL('../bin/' + name + '.mjs', import.meta.url)), ...args,
     ], { cwd, encoding:'utf8', input, env: { ...process.env, NO_COLOR:'1', XDG_CONFIG_HOME:root,
-        HJS_CODEX_HUD_THEME:undefined, ...env } });
+        HJS_AGENT_HUD_THEME:undefined, ...env } });
     const ag = () => cli('aghud', ['status', '--plain'], repo,
         JSON.stringify({cwd:repo, vcs:{type:'git'}}), {HJS_HUD_SESSION:'two'});
     const cx = () => cli('cxhud', ['_footer'], repo, JSON.stringify({

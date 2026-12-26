@@ -14,7 +14,7 @@ const now = new Date(2026, 0, 7, 12, 25);
 const entry = fileURLToPath(new URL('../bin/aghud.mjs', import.meta.url));
 function cli(args, input = '', extra = {}) {
     const env = { ...process.env, ...extra };
-    delete env.HJS_CODEX_HUD_THEME;
+    delete env.HJS_AGENT_HUD_THEME;
     env.XDG_CONFIG_HOME = fileURLToPath(new URL('./fixtures/empty', import.meta.url));
     if (!Object.hasOwn(extra, 'NO_COLOR')) delete env.NO_COLOR;
     const r = spawnSync(process.execPath, [entry, ...args], { input, env, encoding: 'utf8', timeout: 5000 });

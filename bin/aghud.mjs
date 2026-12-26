@@ -36,7 +36,7 @@ async function status(args, demo, socket) {
         });
         const ansi = !values.plain && process.env.NO_COLOR === undefined;
         const auto = !demo && process.env.TERM_PROGRAM === 'ghostty' && !process.env.TMUX
-            && process.env.HJS_CODEX_HUD_GRAPHICS !== '0';
+            && process.env.HJS_AGENT_HUD_GRAPHICS !== '0';
         console.log(renderHud(vm, {
             theme: loadTheme(), columns, now, ansi, embedded: true, inlineImages: values.pixels || auto,
         }));

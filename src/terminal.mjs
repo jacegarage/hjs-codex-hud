@@ -171,7 +171,7 @@ export function clearGraphics() {
 
 export function supportsGraphics(env = process.env, stdout = process.stdout) {
     return process.platform === 'darwin' && stdout.isTTY && !env.TMUX && env.TERM_PROGRAM === 'ghostty'
-        && env.NO_COLOR === undefined && env.HJS_CODEX_HUD_GRAPHICS !== '0';
+        && env.NO_COLOR === undefined && env.HJS_AGENT_HUD_GRAPHICS !== '0';
 }
 
 export function paint(lines, { theme, columns, rows, graphics = false, inlineImages = false, ansi = true }) {

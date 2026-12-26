@@ -13,7 +13,7 @@ test('release uses GitHub asset URLs for both packages and no registry publishin
     const docs = read('README.md');
     for (const id of ['codex', 'antigravity']) {
         const file = 'hjs-' + id + '-hud-' + pkg.version + '.tgz';
-        assert.ok(docs.includes('https://github.com/jacegarage/hjs-codex-hud/releases/download/v' +
+        assert.ok(docs.includes('https://github.com/jacegarage/hjs-agent-hud/releases/download/v' +
             pkg.version + '-hubery/' + file));
     }
     assert.doesNotMatch(docs, /npm (?:install|i) (?:-g )?hjs-(?:codex|antigravity)-hud/);

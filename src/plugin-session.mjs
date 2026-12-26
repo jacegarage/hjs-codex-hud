@@ -32,7 +32,7 @@ async function eventFrom(stream) {
 }
 
 export async function runSessionHook(entry, stream = process.stdin, env = process.env) {
-    if (process.platform !== 'darwin' || env.HJS_CODEX_HUD_LAUNCHER === '1' || env.CODEX_NON_INTERACTIVE === '1') return;
+    if (process.platform !== 'darwin' || env.HJS_AGENT_HUD_LAUNCHER === '1' || env.CODEX_NON_INTERACTIVE === '1') return;
     const event = await eventFrom(stream);
     const sessionId = event.session_id;
     if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) return;
@@ -56,10 +56,10 @@ export async function runSessionHook(entry, stream = process.stdin, env = proces
             pid: owner, owner, cwd, sessionId,
             home: codexHome(env),
             transcript: event.transcript_path,
-            codex: await executable(env.HJS_CODEX_HUD_CODEX_BIN ?? 'codex', env.PATH),
-            theme: env.HJS_CODEX_HUD_THEME,
+            codex: await executable(env.HJS_AGENT_HUD_CODEX_BIN ?? 'codex', env.PATH),
+            theme: env.HJS_AGENT_HUD_THEME,
             xdgConfigHome: env.XDG_CONFIG_HOME,
-            graphics: env.HJS_CODEX_HUD_GRAPHICS,
+            graphics: env.HJS_AGENT_HUD_GRAPHICS,
             noColor: env.NO_COLOR,
         });
     } catch (error) {
@@ -67,7 +67,7 @@ export async function runSessionHook(entry, stream = process.stdin, env = proces
         throw error;
     }
 
-    if (env.HJS_CODEX_HUD_NO_SPLIT === '1') return;
+    if (env.HJS_AGENT_HUD_NO_SPLIT === '1') return;
     const backend = await paneBackend(env, env.HJS_HUD_PANE_BACKEND ?? 'native');
     if (!backend) return;
     const pane = await backend.open(entry, file);

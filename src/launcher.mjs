@@ -55,7 +55,7 @@ export async function closeHudPane(cmuxBin, workspace, surface) {
 
 // Only the HUD-owned private server may select a different tmux executable.
 export function privateTmuxConfigPath(env = process.env) {
-    return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'hjs-codex-hud', 'tmux.json');
+    return join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'hjs-agent-hud', 'tmux.json');
 }
 
 export async function privateTmuxExecutable(env = process.env) {
@@ -342,9 +342,9 @@ export async function launch(entry, { binary, env, argsFor, metadata = {}, split
         process.on('SIGHUP', relay);
         await writeControl(control, {
             pid: child.pid, owner: process.pid, cwd, ...metadata,
-            theme: process.env.HJS_CODEX_HUD_THEME && resolve(process.env.HJS_CODEX_HUD_THEME),
+            theme: process.env.HJS_AGENT_HUD_THEME && resolve(process.env.HJS_AGENT_HUD_THEME),
             xdgConfigHome: process.env.XDG_CONFIG_HOME && resolve(process.env.XDG_CONFIG_HOME),
-            graphics: process.env.HJS_CODEX_HUD_GRAPHICS,
+            graphics: process.env.HJS_AGENT_HUD_GRAPHICS,
             noColor: process.env.NO_COLOR,
         });
         return await status;

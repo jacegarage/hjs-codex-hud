@@ -15,7 +15,7 @@ test('both doctor commands report the default and explicit policies', async t =>
     for (const entry of ['cxhud', 'aghud']) {
         const cli = fileURLToPath(new URL('../bin/' + entry + '.mjs', import.meta.url));
         for (const policy of [undefined, 'inline']) {
-            const env = { HOME: dir, PATH: dir, HJS_CODEX_HUD_CODEX_BIN: process.execPath };
+            const env = { HOME: dir, PATH: dir, HJS_AGENT_HUD_CODEX_BIN: process.execPath };
             if (policy) env.HJS_HUD_PANE_BACKEND = policy;
             let output;
             try {
@@ -181,7 +181,7 @@ test('private tmux binary is explicitly selected without changing existing tmux 
     t.after(() => rm(dir, { recursive: true, force: true }));
     const defaults = join(dir, 'tmux');
     const candidate = join(dir, 'tmux-kitty');
-    const configDir = join(dir, 'hjs-codex-hud');
+    const configDir = join(dir, 'hjs-agent-hud');
     const conf = join(configDir, 'tmux.json');
     const log = join(dir, 'calls');
     const script = label => `#!/bin/sh
@@ -214,8 +214,8 @@ test('private launcher keeps keyboard shortcuts for the agent and preserves poin
     t.after(() => rm(dir, { recursive: true, force: true }));
     const candidate = join(dir, 'tmux-candidate');
     const log = join(dir, 'log');
-    await mkdir(join(dir, 'hjs-codex-hud'));
-    await writeFile(join(dir, 'hjs-codex-hud', 'tmux.json'), JSON.stringify({ binary: candidate }));
+    await mkdir(join(dir, 'hjs-agent-hud'));
+    await writeFile(join(dir, 'hjs-agent-hud', 'tmux.json'), JSON.stringify({ binary: candidate }));
     await writeFile(candidate, `#!/bin/sh
 if [ "$5" = 'new-session' ] && [ "$6" = '-c' ]; then
     printf '%s\\n' "$HJS_HUD_PRIVATE_TMUX_BIN" "$HJS_HUD_PRIVATE_TMUX_SOCKET" "$2" > "$HUD_TEST_LOG"
