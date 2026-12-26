@@ -1,10 +1,16 @@
 # 更新记录
 
-## 未发布
+## 0.7.0
 
 - 三分支按主题和背景亮度调色，短提交号对齐时间与标题。窄屏优先保留标题，启用面板时预留显示高度。
 
 - 通过仓库本地 Git 配置启用三分支面板，按会话展示工作树、提交时间和标题、交回与交付差异。新版本发布标签采用 -jace，历史下载地址保持有效。
+
+在目标仓库运行 `git config --local hjs.hudPrefix <个人分支前缀>` 启用面板。默认沿用普通仓库显示方式。
+
+- `hjs-codex-hud-0.7.0.tgz` 提供 macOS 的 cxhud，`hjs-antigravity-hud-0.7.0.tgz` 提供 aghud。按所用宿主选择，用 `npm install -g ./文件名.tgz` 安装。
+- `hjs-tmux-kitty-macos-arm64-*.tar.gz` 供 Apple 芯片使用，`hjs-tmux-kitty-macos-x86_64-*.tar.gz` 供 Intel 使用。都是可选的独立终端复用程序，详见 README 的 tmux 安装说明。
+- `SHA256SUMS.txt` 用于校验上述四个文件。在同一目录运行 `shasum -a 256 -c SHA256SUMS.txt`。
 
 ## 0.6.0
 
