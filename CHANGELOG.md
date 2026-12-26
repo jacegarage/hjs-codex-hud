@@ -1,8 +1,19 @@
 # 更新记录
 
-## 未发布
+## 0.5.9
 
 - 修复在 Warp 终端中通过 `aghud` / `cxhud` 专用 tmux 分屏运行时，Warp 顶部标签页未同步显示会话标题的问题：将私有 tmux 标题转发扩展到 Warp（兼容 cmux），并在 HUD 刷新会话标题时自动写入私有 tmux 的 `@hjs_hud_title` 选项并刷新客户端显示（无会话标题时回退到 Agent 窗格标题）。
+- 升级后重新打开分屏即可生效，无需重装 tmux。
+
+### 选择安装包
+
+| 附件 | 用途与安装方式 |
+|---|---|
+| `hjs-codex-hud-0.5.9.tgz` | 两种 Mac 架构通用。使用 Codex 时执行 `npm install -g ./hjs-codex-hud-0.5.9.tgz`。 |
+| `hjs-antigravity-hud-0.5.9.tgz` | 两种 Mac 架构通用。使用 Antigravity 时执行 `npm install -g ./hjs-antigravity-hud-0.5.9.tgz`。 |
+| `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac 可选分屏组件。运行 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择。 |
+| `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac 可选分屏组件。运行同一安装命令自动选择，两个 HUD 共用。 |
+| `SHA256SUMS.txt` | 两种架构共用的校验清单，无需安装。下载全部四个包后运行 `shasum -a 256 -c SHA256SUMS.txt`。 |
 
 ## 0.5.8
 
