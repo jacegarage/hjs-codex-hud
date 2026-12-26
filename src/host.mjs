@@ -202,7 +202,9 @@ async function branchPanel(cwd, key, status, {all:checkouts, changes}) {
             const stat = await lstat(file);
             if (stat.isFile() && stat.size < 2048) {
                 const item = JSON.parse(await readFile(file,'utf8'));
-                if (item.branch?.startsWith(prefix+'/') && /^[a-f0-9]{40,64}$/.test(item.head)) saved = item;
+                if (typeof item.branch === 'string' && item.branch.startsWith(prefix+'/') &&
+                    ![dev,main].includes(item.branch) && typeof item.head === 'string' &&
+                    /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(item.head)) saved = item;
             }
         } catch { /* No completed task for this session. */ }
     }
@@ -226,7 +228,8 @@ async function branchPanel(cwd, key, status, {all:checkouts, changes}) {
     const [back, publish] = await Promise.all([task ? compare(task,development,'交回') : '—',
         compare(development,stable,'交付')]);
     const cache = remoteStatus(stable.id, remote, mirror);
-    const current = active ? {...(task.id ? taskView(task,development,changes) : task), linked:true} : task;
+    const current = active ? {...(task.id ? taskView(task,development,changes) : task), linked:true} :
+        saved && task?.id === saved.head ? {...task, reclaimed:true} : task;
     return {task:current, development, stable, back, publish, cache};
 }
 

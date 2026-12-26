@@ -301,14 +301,16 @@ export function branchRows(panel, columns, theme, now, compact = false) {
     theme = {...theme, warning:colors[4],critical:colors[5],label:colors[6]};
     const ink = s => /^!|分叉$/.test(s) ? theme.critical : /^(↑|↓|开发中|未提交|\?)/.test(s) ? theme.warning :
         /^(✓|=|无改动|与主线一致)/.test(s) ? colors[3] : theme.label;
+    const origin = task?.linked ? '独立工作树' : task?.reclaimed ? '独立工作树已回收' : '';
     const entries = [['开发',task],['集成',development],['主线',stable]];
     const rows = [];
     if (compact) {
-        const label = (task?.linked ? '独立工作树 ' : '') + (task?.name?.split('/').slice(1).join('/') || '无任务');
-        const tail = (task ? ' │ '+task.state+' │ 开发→集成 '+back : '')+' │ 集成→主线 '+publish;
-        const name = fitText(label, Math.max(0,columns-textWidth(tail)));
+        const label = task?.name?.split('/').slice(1).join('/') || '无任务';
+        const tail = (task ? (task.reclaimed ? '' : ' │ '+task.state)+' │ 开发→集成 '+back : '')+' │ 集成→主线 '+publish;
+        const prefix = origin ? origin+' ' : '';
+        const name = fitText(label, Math.max(0,columns-textWidth(tail)-textWidth(prefix)));
         const summary = name ? tail : tail.slice(3);
-        return [[{...run(name,colors[0]),gitLabel:true},run(fitText(summary,columns-textWidth(name)),theme.label)]];
+        return [[{...run(fitText(prefix+name,columns),colors[0]),gitLabel:true},run(fitText(summary,columns-textWidth(prefix+name)),theme.label)]];
     }
     const pad = (s,n) => s+' '.repeat(Math.max(0,n-textWidth(s)));
     const maxName = Math.max(...entries.map(([,x])=>textWidth(x?.name||'—')));
@@ -355,7 +357,7 @@ export function branchRows(panel, columns, theme, now, compact = false) {
     }
     const links = [...(task ? [['开发→集成',back]] : []),['集成→主线',publish],['远端缓存',cache]];
     const groups = links.map(([title,value])=>[run(title+' ',theme.label),run(value,ink(value),true)]);
-    if (task?.linked) groups.unshift([run('独立工作树',colors[0],true)]);
+    if (origin) groups.unshift([run(origin,colors[0],true)]);
     rows.push(...wrapRow(groups,columns,run(' │ ',theme.label)));
     return rows;
 }

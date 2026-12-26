@@ -122,7 +122,13 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     git('worktree','remove',tree);
     writeFileSync(join(repo,'.git','hjs-hud-last-'+hudKey('active')),JSON.stringify({head,branch:'demo/fix/demo-测试-123456'}));
     const panel = await read('active');
+    assert.equal(panel.task.reclaimed,true);
     assert.equal(panel.back,'✓ 已交回');
+    const missing = join(repo,'.git','hjs-hud-last-'+hudKey('missing'));
+    for (const receipt of [{branch:'demo/dev',head},{branch:'demo/fix/x',head:'f'.repeat(40)}]) {
+        writeFileSync(missing,JSON.stringify(receipt));
+        assert.ok(!(await read('missing')).task?.reclaimed);
+    }
     assert.equal(panel.publish,'↑1 待交付');
     assert.equal(panel.cache,'? 未核实');
     for (const cols of [32,48,64,80,96,120,160]) {
@@ -199,7 +205,15 @@ test('各阶段保留方向、列宽和两个汉字的角色，回收时保留�
             assert.deepEqual(lines.slice(0,3).map(row=>row[0].width),[5,5,5]);
             assert.equal(new Set(lines.slice(0,3).map(row=>row[1].width)).size,1);
             const out=lines.map(line=>line.map(x=>x.text).join('')).join('\n');
-            assert.equal(out.includes('独立工作树'),['ready','active','ongoing','behind','conflict'].includes(key));
+            const done = ['returned','delivered'].includes(key);
+            assert.equal(out.includes('独立工作树'),key!=='empty');
+            assert.equal(out.includes('独立工作树已回收'),done);
+            if(done) {
+                assert.ok(lines[3][0].text.startsWith('独立工作树已回收'));
+                const small = branchRows(panel,width,E4B,new Date(),true)[0];
+                assert.ok(small[0].text.startsWith('独立工作树已回收'));
+                assert.ok(small.reduce((sum,r)=>sum+r.width,0)<=width);
+            }
             if(key==='active') { assert.match(out,/无新提交/); assert.match(out.split('\n')[0],/M2 A1|3项/); }
             if(key==='conflict') assert.match(out,/↑1 ↓1 分叉/);
             if(key==='returned') assert.match(out,/开发→集成 ✓ 已交回/);
