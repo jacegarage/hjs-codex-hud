@@ -58,12 +58,17 @@ test('embedded output respects width and does not own or clear the screen', () =
     }
 });
 
-test('command uses shared theme, optional color and five rows at normal sizes', () => {
+test('command uses shared theme, optional color and four branch rows alongside the five session rows', () => {
     const colored = cli(['preview', '--columns', '120']);
     assert.match(colored, /\x1b\[/);
     const plain = cli(['preview', '--columns', '120', '--plain']);
     assert.equal(colored.replace(/\x1b\[[0-9;]*m/g, ''), plain);
-    assert.equal(plain.trim().split('\n').length, 5);
+    const rows = plain.trim().split('\n');
+    assert.equal(rows.length, 9);
+    assert.match(rows[1], /任务 .*fix\(search\):/);
+    assert.match(rows[2], /开发 .*无工作区/);
+    assert.match(rows[3], /主线 .*chore\(theme\):/);
+    assert.match(rows[4], /任务→开发 .*开发→主线 .*远端缓存/);
     assert.match(plain, /Token 16.2k/);
     assert.doesNotMatch(plain, /\x1b|ChatGPT/);
 });

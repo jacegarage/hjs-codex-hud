@@ -1,3 +1,4 @@
+import { workspaceStatus, flowStatus, remoteStatus } from './branches.mjs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { constants, statSync } from 'node:fs';
@@ -101,20 +102,23 @@ async function boundRoot(cwd, key) {
 
 // Only run status in the launch directory or a linked root returned by Git.
 // Never choose an unrelated checkout by its age or dirty state.
-async function sessionStatus({ cwd, id, key = hudKey(id), treeHints = [] }) {
+async function sessionStatus({ cwd, id, key = hudKey(id), treeHints = [] }, checkouts) {
     if (!cwd || !isAbsolute(cwd)) return undefined;
     try {
         const { stdout } = await exec('git', ['--no-optional-locks', 'worktree', 'list', '--porcelain', '-z'],
             { cwd, timeout: 800 });
-        const trees = stdout.split('\0\0').slice(1).filter(Boolean).map(block => {
+        const all = stdout.split('\0\0').filter(Boolean).map(block => {
             const fields = block.split('\0');
             return {
                 root: fields[0].slice('worktree '.length),
+                branch: fields.find(s => s.startsWith('branch refs/heads/'))?.slice('branch refs/heads/'.length),
                 head: fields.find(s => s.startsWith('HEAD '))?.slice(5),
                 detached: fields.includes('detached'),
                 stale: fields.some(s => s.startsWith('prunable')),
             };
-        }).filter(t => !t.stale && t.root && t.head).sort((a, b) => b.root.length - a.root.length);
+        });
+        checkouts.all = all;
+        const trees = all.slice(1).filter(t => !t.stale && t.root && t.head).sort((a, b) => b.root.length - a.root.length);
         if (trees.length) {
             const bound = await boundRoot(cwd, key).catch(() => undefined);
             const paths = [bound, ...treeHints.map(h => h.path), await realpath(cwd)];
@@ -155,13 +159,13 @@ export async function memoryForHost() {
 }
 
 // Opt in per repository. A session receipt is a display hint, never proof of integration.
-async function branchPanel(cwd, key, status) {
+async function branchPanel(cwd, key, status, checkouts) {
     const common = await gitDir(cwd, '--git-common-dir');
     const prefix = (await exec('git',['config','--local','--get','hjs.hudPrefix'], {cwd,timeout:800})).stdout.trim();
     if (!/^[a-zA-Z0-9_-]+$/.test(prefix)) return;
     const query = async (...args) => (await exec('git', ['--no-optional-locks', ...args],
         { cwd, timeout: 1200, maxBuffer: MIB })).stdout.trimEnd();
-    const display = dirname(common);
+
     const dev = prefix + '/dev', main = prefix + '/main';
     const ref = name => 'refs/heads/' + name;
     const read = async (revision, name, state) => {
@@ -171,10 +175,15 @@ async function branchPanel(cwd, key, status) {
             return { id, time: Number(time)*1000, subject, name, state };
         } catch { return { name, state:'? 未核实' }; }
     };
-    const summary = info => {
-        if (!info) return '? 未核实';
-        const n = Object.values(info.counts).reduce((x,y)=>x+y,0);
-        return n ? (info.counts.U ? '! 冲突 ' : '改动 ') + n : '干净';
+    const workspace = async name => {
+        if (!checkouts) return '? 未核实';
+        const matches = checkouts.filter(t => t.branch === name);
+        if (!matches.length) return '无工作区';
+        if (matches.length !== 1 || matches[0].stale) return '? 未核实';
+        const root = matches[0].root;
+        if (await realpath(root).catch(()=>null) !== root) return '? 未核实';
+        const info = status.branch === name ? status : await gitForProject(root);
+        return info?.branch === name ? workspaceStatus(info) : '? 未核实';
     };
     const active = status.worktree && status.branch.startsWith(prefix + '/') && ![dev,main].includes(status.branch);
     let saved;
@@ -188,35 +197,33 @@ async function branchPanel(cwd, key, status) {
             }
         } catch { /* No completed task for this session. */ }
     }
-    const [task, development, stable, home, remote, mirror] = await Promise.all([
-        active ? read(ref(status.branch),status.branch,summary(status)) :
+    const [task, development, stable, devState, mainState, remote, mirror] = await Promise.all([
+        active ? read(ref(status.branch),status.branch,workspaceStatus(status)) :
             saved ? read(saved.head,saved.branch,'已回收') : undefined,
-        read(ref(dev),dev,'本地'), read(ref(main),main,''),
-        status.worktree ? gitForProject(display) : status,
+        read(ref(dev),dev,''), read(ref(main),main,''),
+        workspace(dev), workspace(main),
         query('rev-parse','--verify','refs/remotes/origin/'+main).catch(()=>null),
         query('rev-parse','--verify','refs/remotes/origin/main').catch(()=>null),
     ]);
-    if (stable.id) stable.state = home?.branch === main ? summary(home) : '未检出';
+    if (development.id) development.state = devState;
+    if (stable.id) stable.state = mainState;
     const compare = async (left,right,phase) => {
         if (!left?.id || !right?.id) return '? 未核实';
         try {
             const [a,b] = (await query('rev-list','--left-right','--count',left.id+'...'+right.id)).split(/\s+/).map(Number);
-            if (a && b) return '! 分叉 ↑'+a+' ↓'+b;
-            if (a) return '待'+phase+' '+a;
-            if (phase === '交回' && saved) return '✓ 已交回';
-            return b ? '落后 '+b : '= 同步';
+            return flowStatus(phase, a, b, Boolean(saved));
         } catch { return '? 未核实'; }
     };
     const [back, publish] = await Promise.all([task ? compare(task,development,'交回') : '—',
         compare(development,stable,'交付')]);
-    const cache = !remote || !mirror || !stable.id ? '? 未核实' :
-        remote === stable.id && mirror === stable.id ? '= 一致' : '! 不一致';
+    const cache = remoteStatus(stable.id, remote, mirror);
     return {task, development, stable, back, publish, cache};
 }
 
 export async function gitForSession(options) {
-    const status = await sessionStatus(options);
+    const checkouts = {};
+    const status = await sessionStatus(options, checkouts);
     if (!status) return status;
-    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status).catch(()=>undefined);
+    const panel = await branchPanel(options.cwd, options.key ?? hudKey(options.id), status, checkouts.all).catch(()=>undefined);
     return panel ? {...status, panel} : status;
 }

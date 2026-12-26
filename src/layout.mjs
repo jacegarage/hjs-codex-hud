@@ -298,15 +298,16 @@ export function branchRows(panel, columns, theme, now, compact = false) {
     const {task, development, stable, back, publish, cache} = panel;
     const colors = branchPalette(theme);
     theme = {...theme, warning:colors[4],critical:colors[5],label:colors[6]};
-    const ink = s => /^!/.test(s) ? theme.critical : /^(待|改动|落后|\?)/.test(s) ? theme.warning :
-        /^(✓|=|干净)/.test(s) ? colors[3] : theme.label;
+    const ink = s => /^!/.test(s) ? theme.critical : /^(待|未提交|.*领先|\?)/.test(s) ? theme.warning :
+        /^(✓|=|无改动|与主线一致)/.test(s) ? colors[3] : theme.label;
     const entries = [['任务',task],['开发',development],['主线',stable]];
     const rows = [];
     if (compact) {
         const label = task?.name?.split('/').slice(1).join('/') || '无任务';
-        const tail = ' │ 交回 '+back+' │ 交付 '+publish;
-        const name = fitText(label, columns-textWidth(tail));
-        return [[{...run(name,colors[0]),gitLabel:true},run(fitText(tail.trimStart(),columns-textWidth(name)),theme.label)]];
+        const tail = (task ? ' │ '+task.state+' │ 任务→开发 '+back : '')+' │ 开发→主线 '+publish;
+        const name = fitText(label, Math.max(0,columns-textWidth(tail)));
+        const summary = name ? tail : tail.slice(3);
+        return [[{...run(name,colors[0]),gitLabel:true},run(fitText(summary,columns-textWidth(name)),theme.label)]];
     }
     const pad = (s,n) => s+' '.repeat(Math.max(0,n-textWidth(s)));
     const maxName = Math.max(...entries.map(([,x])=>textWidth(x?.name||'—')));
@@ -330,17 +331,16 @@ export function branchRows(panel, columns, theme, now, compact = false) {
                     line.push(run(stamp+' ',theme.label));
                     room -= textWidth(stamp)+1;
                 }
-                const subject = item.subject.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i,'') || item.subject;
                 if (room>=22) {
                     line.push(run(item.id.slice(0,8)+' ',colors[i]));
                     room -= 9;
                 }
-                line.push(run(fitText(subject,room),theme.label));
+                line.push(run(fitText(item.subject,room),theme.label));
             }
         }
         rows.push(...wrapGroup(line,columns));
     }
-    const links = [[task?'任务→开发':'交回',back],['开发→主线',publish],['远端缓存',cache]];
+    const links = [...(task ? [['任务→开发',back]] : []),['开发→主线',publish],['远端缓存',cache]];
     rows.push(...wrapRow(links.map(([title,value])=>[run(title+' ',theme.label),run(value,ink(value),true)]),
         columns,run(' │ ',theme.label)));
     return rows;

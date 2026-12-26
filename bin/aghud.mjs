@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { demoGit } from '../src/branch-demo.mjs';
 import { paneDiagnostics, printDiagnostics } from '../src/launcher.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,7 @@ async function status(args, demo, socket) {
             ? Math.min(400, Math.max(12, input.terminal_width)) : 100);
         const vm = demo ? toViewModel(data, {
             memory: { percent: 54, used: 17 * 2 ** 30, total: 32 * 2 ** 30 },
-            git: { branch: 'main', counts: {} },
+            git: demoGit(),
         }) : await createHudReader({ root: process.cwd(), key: terminalKey() })({
             ...data, gitEnabled: input.vcs?.type === 'git' && Boolean(data.cwd),
         });

@@ -6,19 +6,32 @@
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-agent-hud/releases)
 
-![HJS Agent HUD 在 cmux 中显示 E4b 三色渐变、分段进度条和会话统计](docs/e4b.png)
+![E4b 开发中，任务有两项未提交，另有一笔待交回和一笔待交付](docs/e4b.png)
 
-*E4b 实机预览。图中的会话、项目和数值均为示例数据。*
+*E4b · 开发中。三张图均来自离线交互页，使用虚构数据。*
 
 ## 主题预览
 
-| B2b · 橙柚薄荷 · 浅色 | D3b · Nord 橙 · 深色 |
+| B2b · 橙柚薄荷 · 已交回 | D3b · Nord 橙 · 已交付 |
 | --- | --- |
-| ![米白背景、青绿上下文和橙色额度](docs/b2b.png) | ![石墨背景、淡蓝上下文和柔橙额度](docs/d3b.png) |
+| ![任务已回收，开发有两笔待交付](docs/b2b.png) | ![任务已回收，开发和主线指向同一提交](docs/d3b.png) |
 
-[打开交互预览](https://jacegarage.github.io/hjs-agent-hud/) · [单文件 HTML](https://raw.githubusercontent.com/jacegarage/hjs-agent-hud/hubery/main/docs/index.html)
+[打开交互预览](https://jacegarage.github.io/hjs-agent-hud/) · [单文件 HTML](https://raw.githubusercontent.com/jacegarage/hjs-agent-hud/jace/main/docs/index.html)
 
-预览页展示完整 HUD。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
+预览页可切换开发中、已交回、已交付、冲突与分叉、开发有新提交、未绑定任务和普通仓库。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
+
+## 如何读三分支
+
+先看每行的工作区，再看底行有哪些提交还没到下一站。上图中，任务还有 **2 项文件变化未提交**，另有 **1 笔已提交的修改待交回**。开发分支还有 **1 笔待交付**。这三个数字分别统计，不能相加。
+
+| 位置 | 看什么 | 怎么判断 |
+| --- | --- | --- |
+| 任务、开发、主线 | 分支名、工作区状态、时间、八位提交号、标题 | 无改动表示已检查工作区。无工作区表示没有目录检出该分支，仍可有待交付提交。冲突只计冲突项。 |
+| 任务 → 开发 | 任务提交是否已进入开发 | 已回收指工作树已移除。只有提交包含关系核验通过，才显示已交回。未绑定任务时省略此关系。 |
+| 开发 → 主线 | 开发独有的提交 | 待交付按提交笔数计。两边都有独有提交时，分别标明各自数量。分叉和文件冲突可独立发生。 |
+| 远端缓存 | 上次获取的两条远端主线记录 | 缓存与主线一致不能证明当前远端已发布。缺少依据显示未核实。 |
+
+在采用个人分支的仓库运行 `git config --local hjs.hudPrefix jace` 即可启用示例中的布局。按需替换前缀。提交标题原样保留类型、范围和标点，不展开多行正文。窄屏优先保留状态和流转方向，标题放不下时用省略号标记截断。运行 `cxhud preview --plain` 或 `aghud preview --plain` 可查看合成示例，不读取你的仓库。
 
 ## Codex 能看到什么
 
@@ -31,7 +44,7 @@
 
 ## 数据与渲染
 
-两个宿主共用三层接口。以切换工作树为例，Git 数据源负责找目录和查询状态，ViewModel 负责决定何时重查，布局只读取分支和改动计数。
+两个宿主共用三层接口。以切换工作树为例，Git 数据源负责找目录和查询状态，ViewModel 负责决定何时重查，布局读取工作区状态、提交摘要和分支关系。
 
 1. **适配与取数**。Codex 读取会话日志或 MCP 状态快照，Antigravity 读取 statusLine 输入。适配器只输出选定的字段。公共 Git 和内存数据源在 `src/host.mjs`。
 2. **统一数据**。`src/view-model.mjs` 用 JSDoc 定义 `AdapterSnapshot` 和 `HudViewModel`。`createHudReader` 合并数据，`toViewModel` 计算总量、缓存命中率和任务进度。六组字段分别为 agent、session、workspace、usage、system、activity。缺失指标不显示，真实的零值保留。
@@ -41,7 +54,7 @@
 
 ## Git 工作树
 
-需要三分支视图时，运行 `git config --local hjs.hudPrefix <个人分支前缀>`（不含斜线）。运行 `git config --local --unset hjs.hudPrefix` 恢复普通视图。每行先显示角色、分支和自身状态，再显示本地提交时间、标题和短提交号。任务行按本会话工作树绑定，回收后读取 `hjs-hud-last-<会话摘要>` 中的 branch 和 head，并核验提交是否已进入开发分支。无绑定时不推断其他人的任务。底行单列交回和交付差异，数字按提交计。远端缓存只对比本地保存的两条跟踪引用，不联网，不证明已经发布。
+需要三分支视图时，运行 `git config --local hjs.hudPrefix <个人分支前缀>`（不含斜线）。运行 `git config --local --unset hjs.hudPrefix` 恢复普通视图。每行先显示角色、分支和自身状态，再显示本地提交时间、短提交号和标题。任务行按本会话工作树绑定，回收后读取 `hjs-hud-last-<会话摘要>` 中的 branch 和 head，并核验提交是否已进入开发分支。无绑定时不推断其他人的任务。底行单列交回和交付差异，数字按提交计。远端缓存只对比本地保存的两条跟踪引用，不联网，不证明已经发布。
 
 
 分屏和内嵌都从同一份 Git 状态读取分支与文件计数。直接在工作树内启动，或宿主把当前目录切换到同仓库的工作树时，HUD 自动跟随。Codex 分屏还会读取结构化工具工作目录。仅在子进程里执行一次 cd，宿主可能仍报告启动目录。

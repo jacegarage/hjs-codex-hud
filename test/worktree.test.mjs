@@ -92,11 +92,21 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     git('branch','demo/dev');
     git('config','--local','hjs.hudPrefix','demo');
     const read = async id=>(await gitForSession({cwd:repo,id})).panel;
-    assert.equal((await read('empty')).back,'—');
+    const initial = await read('empty');
+    assert.equal(initial.back,'—');
+    assert.equal(initial.development.state,'无工作区');
+    assert.equal(initial.stable.state,'无改动');
+    const devTree = join(root,'development');
+    git('worktree','add','-q',devTree,'demo/dev');
+    writeFileSync(join(devTree,'draft'),'example');
+    assert.equal((await read('empty')).development.state,'未提交 1 项');
+    git('-C',devTree,'clean','-f','--','draft');
+    assert.equal((await read('empty')).development.state,'无改动');
+    git('worktree','remove',devTree);
     git('worktree','add','-q','-b','demo/fix/demo-测试-123456',tree);
     await bindWorktree(tree,hudKey('active'));
     git('-C',tree,'commit','--allow-empty','-qm','恢复音量控制 📌','--no-gpg-sign');
-    assert.equal((await read('active')).back,'待交回 1');
+    assert.equal((await read('active')).back,'待交回 1 笔');
     assert.equal((await read('other')).task,undefined);
     const head = git('-C',tree,'rev-parse','HEAD');
     git('branch','-f','demo/dev',head);
@@ -104,7 +114,7 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     writeFileSync(join(repo,'.git','hjs-hud-last-'+hudKey('active')),JSON.stringify({head,branch:'demo/fix/demo-测试-123456'}));
     const panel = await read('active');
     assert.equal(panel.back,'✓ 已交回');
-    assert.equal(panel.publish,'待交付 1');
+    assert.equal(panel.publish,'待交付 1 笔');
     assert.equal(panel.cache,'? 未核实');
     for (const cols of [32,48,64,80,96,120,160]) {
         const rows = branchRows(panel,cols,E4B,new Date());
@@ -131,6 +141,30 @@ test('所有预设的三分支文字与背景保持对比，短号紧随时间',
         }
         const task={name:'demo/fix/audio',state:'干净',id:'12345678abcdef',time:Date.now(),subject:'fix(audio): 恢复音量控制'};
         const text=branchRows({task,back:'—',publish:'—',cache:'—'},120,theme,new Date())[0].map(r=>r.text).join('');
-        assert.match(text,/\d\d:\d\d 12345678 恢复音量控制/);
+        assert.match(text,/\d\d:\d\d 12345678 fix\(audio\): 恢复音量控制/);
     }
+});
+
+test('保留任意原始提交标题，只有列宽不足才截断', async ()=>{
+    const {branchRows} = await import('../src/layout.mjs');
+    for (const subject of ['chore(runtime): 同步规则','fix!: change API','note: 原始标题','调整显示','Feat: Keep Case']) {
+        const task = {name:'demo/fix/search',state:'无改动',id:'12345678',time:Date.now(),subject};
+        const line = branchRows({task,back:'—',publish:'—',cache:'—'},120,E4B,new Date())[0];
+        assert.ok(line.map(r=>r.text).join('').endsWith(subject));
+    }
+});
+
+test('冲突只计冲突项，双向分叉、回执和缓存分别核对',async()=>{
+    const {workspaceStatus,flowStatus,remoteStatus}=await import('../src/branches.mjs');
+    assert.equal(workspaceStatus({counts:{U:2,'?':3}}),'! 冲突 2 项');
+    assert.equal(flowStatus('交回',1,2,true),'! 分叉 任务独有 1 · 开发独有 2');
+    assert.equal(flowStatus('交回',1,0,true),'待交回 1 笔');
+    assert.equal(flowStatus('交付',0,3),'主线领先 3 笔');
+    assert.equal(remoteStatus('a','b',null),'! 与主线不同');
+    assert.equal(remoteStatus('a','b','a'),'! 两条远端记录不同');
+    assert.equal(remoteStatus('a','a','a'),'与主线一致');
+});
+
+test('离线预览的场景、配色与终端布局同步',()=>{
+    execFileSync(process.execPath,['scripts/preview.mjs','--check']);
 });

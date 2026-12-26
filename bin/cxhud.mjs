@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { demoGit } from '../src/branch-demo.mjs';
 import { fileURLToPath } from 'node:url';
 import { createHudReader } from '../src/view-model.mjs';
 import { demoSession } from '../src/demo.mjs';
@@ -53,6 +54,7 @@ async function preview(args) {
     if (positionals.length) throw new Error('preview 不接收位置参数。');
     const theme = loadTheme(paneEnvironment());
     const { data, now } = demoSession();
+    data.workspace.git = demoGit();
     if (!values.visual) return printRows(data, theme, values, now);
     if (!process.stdout.isTTY || values.columns) throw new Error('图形预览需要终端，列宽由实际窗格决定。');
     const graphics = !values.plain && supportsGraphics();
