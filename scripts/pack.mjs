@@ -11,11 +11,12 @@ const { version, type, license, repository, engines, os } =
     JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const core = ['branches', 'branch-demo', 'cli', 'host', 'launcher', 'layout', 'pane', 'render', 'session-store', 'terminal', 'theme', 'tmux-setup', 'view-model'];
 const targets = {
+    claude: { command: 'cchud', label: 'Claude Code', modules: ['claude', 'status-config'] },
     codex: { command: 'cxhud', label: 'Codex', modules: ['codex-footer', 'demo', 'plugin-session', 'rollout', 'system', 'watch'] },
     antigravity: { command: 'aghud', label: 'Antigravity', modules: ['agy-pane', 'antigravity', 'status-config'] },
 };
 const [target = 'all', dir = 'dist'] = process.argv.slice(2);
-if (target !== 'all' && !Object.hasOwn(targets, target)) throw new Error('Expected all, codex or antigravity');
+if (target !== 'all' && !Object.hasOwn(targets, target)) throw new Error('Expected all, claude, codex or antigravity');
 const out = resolve(dir);
 mkdirSync(out, { recursive: true });
 const sums = [];

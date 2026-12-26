@@ -1,7 +1,7 @@
 {
   "name": "hjs-agent-hud",
-  "version": "0.8.0",
-  "description": "HJS Agent HUD for Codex CLI and Antigravity CLI on macOS",
+  "version": "0.9.0",
+  "description": "HJS Agent HUD for Claude Code, Codex CLI and Antigravity CLI on macOS",
   "type": "module",
   "license": "MIT",
   "repository": {

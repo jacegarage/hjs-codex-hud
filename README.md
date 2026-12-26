@@ -1,8 +1,8 @@
 # HJS Agent HUD
 
-**在终端里查看 Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
+**在终端里查看 Claude Code、Codex CLI 和 Antigravity CLI 的任务状态、上下文和用量。**
 
-两个安装包共用布局、主题、进度条和窗格渲染。自动分屏入口优先使用支持完整 Kitty 键盘协议的 tmux，不可用时直接使用 Agent 内嵌状态栏。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
+三个安装包共用布局、主题和进度条。自动分屏入口优先使用支持完整 Kitty 键盘协议的 tmux，不可用时直接使用 Agent 内嵌状态栏。默认主题 **E4b** 用青色显示上下文、橙色显示额度和内存。每个安装包自带所需的代码，可以单独安装。
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-agent-hud/releases)
 
@@ -86,7 +86,7 @@
 
 ## 数据与渲染
 
-两个宿主共用三层接口。以切换工作树为例，Git 数据源负责找目录和查询状态，ViewModel 负责决定何时重查，布局读取工作区状态、提交摘要和分支关系。
+三个宿主共用三层接口。以切换工作树为例，Git 数据源负责找目录和查询状态，ViewModel 负责决定何时重查，布局读取工作区状态、提交摘要和分支关系。
 
 1. **适配与取数**。Codex 读取会话日志或 MCP 状态快照，Antigravity 读取 statusLine 输入。适配器只输出选定的字段。公共 Git 和内存数据源在 `src/host.mjs`。
 2. **统一数据**。`src/view-model.mjs` 用 JSDoc 定义 `AdapterSnapshot` 和 `HudViewModel`。`createHudReader` 合并数据，`toViewModel` 计算总量、缓存命中率和任务进度。六组字段分别为 agent、session、workspace、usage、system、activity。缺失指标不显示，真实的零值保留。
@@ -111,12 +111,13 @@
 
 在 cmux 与 Warp 中使用 Codex 或 Antigravity 专用 tmux 分屏时，标签和侧栏会跟随会话改名。切换到 HUD 窗格时仍显示会话标题。升级后重新打开分屏生效，无需重装 tmux。
 
-下方 0.8.0 的安装命令适用于对应标签发布后。已发布的版本见 [GitHub Releases](https://github.com/jacegarage/hjs-agent-hud/releases)。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
+下方 0.9.0 的安装命令适用于对应标签发布后。已发布的版本见 [GitHub Releases](https://github.com/jacegarage/hjs-agent-hud/releases)。项目未申请 npm 注册表发布权限。请使用完整下载地址或本地 tgz 路径，不能直接按包名安装。macOS 需要 Node.js 22 或以上，以及对应的 CLI。
 
 | 从同一 Release 选择 | 安装后默认使用 | 选择独立窗格 |
 |---|---|---|
-| `hjs-codex-hud-0.8.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
-| `hjs-antigravity-hud-0.8.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
+| `hjs-claude-hud-0.9.0.tgz` | `cchud install` 后启动 Claude Code | 仅内嵌 |
+| `hjs-codex-hud-0.9.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
+| `hjs-antigravity-hud-0.9.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
 
 以下两份可选附件专用于缺少完整 Kitty 键盘协议的 tmux，选择与你的 Mac 架构一致的一个即可。它们不是 HUD 安装包，由 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择并验证 SHA-256。
 
@@ -124,22 +125,26 @@
 |---|---|
 | `hjs-tmux-kitty-macos-arm64-f97f6524.tar.gz` | Apple 芯片 Mac，建议 macOS 15+。 |
 | `hjs-tmux-kitty-macos-x86_64-f97f6524.tar.gz` | Intel Mac，建议 macOS 15+。 |
-| `SHA256SUMS.txt` | 校验两个 HUD 包和两个 tmux 候选附件。 |
+| `SHA256SUMS.txt` | 校验三个 HUD 包和两个 tmux 候选附件。 |
 
-任选一个入口安装，两个包也可同时使用。
+任选一个入口安装，三个包也可同时使用。
 
 ```sh
+# Claude Code
+npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.9.0-jace/hjs-claude-hud-0.9.0.tgz
+cchud preview --plain
+
 # Codex
-npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/hjs-codex-hud-0.8.0.tgz
+npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.9.0-jace/hjs-codex-hud-0.9.0.tgz
 cxhud inline
 
 # Antigravity
-npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/hjs-antigravity-hud-0.8.0.tgz
+npm install -g https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.9.0-jace/hjs-antigravity-hud-0.9.0.tgz
 aghud install
 agy
 ```
 
-也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.8.0-jace/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。两包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_AGENT_HUD_THEME 时该路径优先。
+也可以先下载所需文件，用同一 Release 的 [SHA256SUMS.txt](https://github.com/jacegarage/hjs-agent-hud/releases/download/v0.9.0-jace/SHA256SUMS.txt) 核对摘要，再执行 `npm install -g ./包文件名.tgz`。三包可并存、分别升级或卸载。安装包不自动改写宿主配置。内嵌使用共享主题，独立窗格默认继承。运行 `aghud theme --pane set B4b dark` 或 `cxhud theme --pane set B4b dark` 可单独设置两端共用的窗格主题，保存在主题目录的 pane.json。显式指定 HJS_AGENT_HUD_THEME 时该路径优先。
 
 ### Antigravity CLI
 
@@ -148,6 +153,16 @@ agy
 [statusLine](https://antigravity.google/docs/cli/statusline/) 以标准输入传 JSON。在 Ghostty 上使用实测可用的内嵌像素条，其他终端默认彩色字符。像素传输超出官方明确描述的 ANSI 能力，如遇错位或残影，使用 `HJS_AGENT_HUD_GRAPHICS=0 agy` 切换为字符点阵。独立窗格模式使用单次 --settings 及私有 Unix socket 传递筛选后的显示数据，退出后移除。两种模式均不读取 Antigravity 会话库。指标随宿主返回而变化。仅支持 CLI。
 
 ### Codex CLI
+
+### Claude Code
+
+运行 `cchud preview --plain` 预览。安装本地包后运行 `cchud install`。已有状态栏时，只有显式传入 `--replace` 才会把旧设置保存为 Claude 配置目录下的 `cchud.previous.json` 并切换。卸载安装包前先运行 `cchud uninstall` 恢复。独立版读取宿主状态和当前会话日志末尾最多 512 KiB，工具统计只代表这段日志。
+
+保留 [Claude HUD](https://github.com/jarrodwatts/claude-hud) 的用户可运行 `cchud install --replace --extras`。仅在你信任已安装的 `plugins/claude-hud/statusline.mjs` 时启用。它会接收原生状态数据，沿用该插件的费用、缓存、活动、模型额度与配置统计。HJS 提供共同布局和 Git 信息。安装会创建专用覆盖文件 `claude-hud.json`，已有同名文件时停止，卸载时只移除未改动的覆盖文件。扩展超时或缺失会提示并显示基础状态。字段见 [Claude Code 状态栏协议](https://code.claude.com/docs/en/statusline)。
+
+### Codex 内嵌行数
+
+在 0.180.0 的终端中输入八行，实际显示三行。启动时按终端宽度安排分支关系、模型状态和额度，有余量时补上提交短号。需要逐行比较时间、短号和说明时使用 `cxhud pane`。开发和集成相同时显示“基于 短号（集成分支）”，窄屏优先保留短号。
 
 在 Codex CLI 0.177.3 验证了实验性 [自定义状态栏协议](https://github.com/openai/codex/tree/rust-v0.177.3/codex-rs/skills/src/assets/samples/create-statusline)。`cxhud inline` 仅为本次启动启用 tui_extensions_statusline 和本地 stdio MCP 提供方，按当前线程的状态快照渲染三行彩色字符。视终端宽度和可用字段省略次要信息。无需修改全局 config.toml。若当前版本不支持该特性，使用 `cxhud pane`。独立窗格通过本机日志显示更多指标和图形。Codex 插件继续使用窗格模式。
 
@@ -280,7 +295,7 @@ npm run verify:packages
 # 只构建一种时用 npm run pack:hud -- codex 或 npm run pack:hud -- antigravity
 ```
 
-两个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在两个隔离前缀分别离线安装，检查入口、主题和启用与撤销。发布使用 GitHub Release，具体约定见 [AGENTS.md](AGENTS.md)。
+三个单独的包和 SHA-256 校验文件位于 dist。脚本将共享模块与选定的适配器一起打包。CI 在三个隔离前缀分别离线安装，检查入口、主题和启用与撤销。发布使用 GitHub Release，具体约定见 [AGENTS.md](AGENTS.md)。
 
 推送 `vX.Y.Z-jace` 标签会触发 [GitHub Actions 发布流水线](.github/workflows/release.yml)。流水线先在 Ubuntu 上查找已发布且 SHA-256 校验通过的同提交 tmux 候选包并复用，只对其余架构编译 tmux；然后用 Node.js 测试、打包并试跑包内命令，再上传适用于 macOS 的安装包和 SHA-256 校验文件。如果版本标签到达后未触发，可以从 Actions 手动指定该标签补跑。
 

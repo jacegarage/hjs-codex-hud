@@ -96,7 +96,7 @@ async function main(args) {
     if (command === '--help' || command === '-h' || command === 'help') return console.log(help);
     if (command === 'bind') return bindWorktree();
     if (command === '--version' || command === '-v') return console.log(version);
-    if (command === '_footer') return serve();
+    if (command === '_footer') return serve(rest.length ? width(rest[0]) : undefined);
     if (command === 'doctor') return doctor();
     if (command === 'theme') return configureTheme(rest);
     if (command === 'tmux') return console.log(await configureTmux(rest));

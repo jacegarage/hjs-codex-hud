@@ -7,7 +7,7 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 export HOME="$temp/home" XDG_CONFIG_HOME="$temp/config"
 mkdir -p "$HOME"
-for pair in codex:cxhud antigravity:aghud; do
+for pair in claude:cchud codex:cxhud antigravity:aghud; do
   id=${pair%:*}
   cmd=${pair#*:}
   prefix="$temp/$id"
@@ -26,12 +26,17 @@ for pair in codex:cxhud antigravity:aghud; do
   node -e 'const p = require(process.argv[1]); if (p.private !== true || p.publishConfig || p.bin[process.argv[2]] !== "bin/" + process.argv[2] + ".mjs" || p.os.join() !== "darwin") process.exit(1)' "$root/package.json" "$cmd"
   test "$("$entry" --version)" = "$version"
   "$entry" preview --plain --columns 120
-  "$entry" tmux status | grep -q Kitty
+  if [[ "$id" != claude ]]; then "$entry" tmux status | grep -q Kitty; fi
   "$entry" theme list > "$temp/themes-$id"
   test "$(wc -l < "$temp/themes-$id")" -eq 20
   test "$(ls -1 "$root/bin" | wc -l)" -eq 1
   src="$root/src"
-  if [[ "$id" = antigravity ]]; then
+  if [[ "$id" = claude ]]; then
+    "$entry" install
+    "$entry" install
+    printf '%s' '{"session_name":"试运行"}' | "$entry" status --plain | grep '试运行'
+    "$entry" uninstall
+  elif [[ "$id" = antigravity ]]; then
     test ! -e "$src/rollout.mjs" && test ! -e "$src/codex-footer.mjs" || exit 1
     "$entry" install
     "$entry" install
@@ -42,4 +47,5 @@ for pair in codex:cxhud antigravity:aghud; do
     printf '%s\n' '{"jsonrpc":"2.0","method":"tools/list","id":1}' | "$entry" _footer | grep -q 'ui://hjs-agent-hud/footer'
   fi
 done
+cmp "$temp/themes-claude" "$temp/themes-codex"
 cmp "$temp/themes-codex" "$temp/themes-antigravity"

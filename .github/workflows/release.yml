@@ -166,6 +166,6 @@ jobs:
         shell: bash
         run: |
           sed -n "/^## ${VERSION}\$/,/^## /{ /^## /d; p; }" CHANGELOG.md > "$RUNNER_TEMP/hud-release-notes.md"
-          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/hjs-codex-hud-$VERSION.tgz" "$RUNNER_TEMP/hud-release/hjs-antigravity-hud-$VERSION.tgz" \
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/hud-release/hjs-claude-hud-$VERSION.tgz" "$RUNNER_TEMP/hud-release/hjs-codex-hud-$VERSION.tgz" "$RUNNER_TEMP/hud-release/hjs-antigravity-hud-$VERSION.tgz" \
             "$RUNNER_TEMP/hud-release"/hjs-tmux-kitty-macos-*.tar.gz "$RUNNER_TEMP/hud-release/SHA256SUMS.txt" --verify-tag \
             --title "HJS Agent HUD $VERSION" --notes-file "$RUNNER_TEMP/hud-release-notes.md"

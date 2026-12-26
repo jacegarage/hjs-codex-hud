@@ -55,7 +55,7 @@ export function footerTree(vm, theme, columns = 105) {
 
 const read = createHudReader({ root: process.cwd() });
 
-export async function respond(method, params = {}) {
+export async function respond(method, params = {}, columns) {
     switch (method) {
         case 'initialize': return {
             protocolVersion: '2025-06-18', serverInfo: { name: 'hjs_agent_hud', version },
@@ -72,7 +72,7 @@ export async function respond(method, params = {}) {
             if (params.uri !== uri) break;
             const snapshot = params._meta?.['com.openai/codex-statusline-state'] ?? {};
             const vm = await read(footerData(snapshot));
-            const text = JSON.stringify(footerTree(vm, loadTheme()));
+            const text = JSON.stringify(footerTree(vm, loadTheme(), columns));
             return { contents: [{ uri, mimeType: resource.mimeType, text }] };
         }
         default: throw Object.assign(new Error(), { code: -32601 });
@@ -80,7 +80,7 @@ export async function respond(method, params = {}) {
     throw Object.assign(new Error(), { code: -32602 });
 }
 
-export async function serve() {
+export async function serve(columns) {
     for await (const line of createInterface({ input: process.stdin })) {
         const reply = { jsonrpc: '2.0', id: null };
         try {
@@ -88,7 +88,7 @@ export async function serve() {
             if (!request || typeof request.method !== 'string') throw Object.assign(new Error(), { code: -32600 });
             if (!Object.hasOwn(request, 'id')) continue;
             reply.id = request.id;
-            reply.result = await respond(request.method, request.params);
+            reply.result = await respond(request.method, request.params, columns);
         } catch (error) {
             const code = error instanceof SyntaxError ? -32700 : Number.isInteger(error.code) ? error.code : -32603;
             reply.error = { code, message: 'HUD request failed' };
@@ -97,9 +97,9 @@ export async function serve() {
     }
 }
 
-export function footerArgs(entry) {
+export function footerArgs(entry, columns = process.stdout.columns) {
     return ['--enable', 'tui_extensions_statusline',
         '-c', 'mcp_servers.hjs_agent_hud.command=' + JSON.stringify(process.execPath),
-        '-c', 'mcp_servers.hjs_agent_hud.args=' + JSON.stringify([entry, '_footer']),
+        '-c', 'mcp_servers.hjs_agent_hud.args=' + JSON.stringify([entry, '_footer', String(columns ? Math.max(12, Math.min(400, columns - 6)) : 105)]),
         '-c', 'tui.status_line_provider={server="hjs_agent_hud",tool="hud"}'];
 }

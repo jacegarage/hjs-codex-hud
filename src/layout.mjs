@@ -263,16 +263,33 @@ export function buildRows(vm, { columns, theme, now = new Date(), compact = fals
     if (session.startup && !tokens) add(field('Token', '—', theme.label));
 
     if (usage.compactions > 0) add(field('压缩次数', String(usage.compactions)));
+    for (const line of activity.supplement ?? []) {
+        const [filled,empty] = BAR_STYLES[theme.barStyle] ?? BAR_STYLES.e;
+        const text = safeText(line).replaceAll('█',filled).replaceAll('░',empty);
+        add([run(text,text.startsWith('⚠') ? theme.warning : text.includes('%') ? theme.usage : theme.project)]);
+    }
     if (!compact) return rows;
 
     // A three-line surface keeps heading, state and usage first. Additional
     // groups are admitted whole, only when they fit without another wrap.
-    const header = rows.slice(0, headerEnd).find(line => line.some(item => item.gitLabel))
+    const header = git?.panel ? rows[headerEnd-1] : rows.slice(0, headerEnd).find(line => line.some(item => item.gitLabel))
         ?? rows[0];
     const state = stateEnd > headerEnd ? rows[headerEnd] : [];
+    if (git?.panel) {
+        // The footer has three rows. Keep the model even when the branch summary fills one.
+        const identity = [model, project ? [run(project, theme.project)] : [], statusRuns];
+        const packed = wrapRow(identity, columns, separator);
+        state.splice(0,state.length,...(packed[0] ?? []));
+    }
     const meterRows = rows.slice(stateEnd, metersEnd);
     const primary = meterRows.shift() ?? [];
-    const extra = [...meterRows, ...rows.slice(metersEnd)];
+    const extra = [...meterRows];
+    if (git?.panel) {
+        const refs = [['开发',git.panel.task],['集成',git.panel.development],['主线',git.panel.stable]]
+            .filter(([,ref])=>ref?.id).map(([role,ref])=>role+' '+ref.id.slice(0,8));
+        if (refs.length) extra.push([run(refs.join(' · '),theme.gitBranch)]);
+    }
+    extra.push(...rows.slice(metersEnd));
     if (Number.isFinite(usage.used)) extra.push([run('上下文 ' + usage.used + ' tokens', theme.label)]);
     if (Number.isFinite(usage.cost)) extra.push([run('估算 $' + usage.cost.toFixed(2), theme.label)]);
     if (agent.provider) extra.push([run(agent.provider, theme.label)]);
@@ -330,6 +347,13 @@ export function branchRows(panel, columns, theme, now, compact = false) {
     const maxName = Math.max(...entries.map(([,x])=>textWidth(x?.name||'—')));
     const stateSize = Math.min(Math.max(6,columns-16),Math.max(...entries.map(([,x])=>textWidth(x?.state||'未绑定'))));
     const nameSize = Math.min(maxName, Math.max(5, Math.floor(columns*0.32)), Math.max(1,columns-stateSize-10));
+    const stampFor = item => {
+        if (!item?.id || item.detail) return '';
+        const date = new Date(item.time);
+        return date.toDateString() === now.toDateString() ? date.toTimeString().slice(0,5) :
+            date.toLocaleString('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).slice(date.getFullYear()===now.getFullYear()?5:0);
+    };
+    const stampSize = Math.max(5,...entries.map(([,item])=>textWidth(stampFor(item))));
     for (const [i,[role,item]] of entries.entries()) {
         const state = item?.codes && textWidth(item.state)>stateSize ?
             '开发中 '+item.total+'项' : item?.state || '未绑定';
@@ -338,7 +362,15 @@ export function branchRows(panel, columns, theme, now, compact = false) {
         if (textWidth(name)>nameSize && nameSize>10) name = fitText(name,nameSize-6)+fitText(name.slice(-6),6);
         const line = [run(role+' ',colors[i],true),run(pad(fitText(name,nameSize),nameSize),colors[i]),
             run(' │ ',theme.label),run(pad(fitText(state,stateSize),stateSize),ink(state))];
-        if (item?.detail) {
+        const available = columns-widthOf(line)-3;
+        const lead = available >= stampSize+9 ? stampSize : available >= 14 ? 5 : 0;
+        if (item?.base && available >= 8) {
+            line.push(run(' │ ',theme.label));
+            if (lead) line.push(run(' '.repeat(lead-4)+'基于 ',theme.label));
+            line.push(run(item.id.slice(0,8),colors[i]));
+            const suffix = '（'+item.base+'）';
+            if (textWidth(suffix)<=columns-widthOf(line)) line.push(run(suffix,theme.label));
+        } else if (item?.detail) {
             const left = columns-widthOf(line);
             const gap = item.codes && left < textWidth(item.codes)+3 ? ' ' : ' │ ';
             const room = left-textWidth(gap);
@@ -349,23 +381,12 @@ export function branchRows(panel, columns, theme, now, compact = false) {
             if (room>=3 && (!item.codes || room>=textWidth(detail) || detail===item.detail)) {
                 line.push(run(gap,theme.label),run(fitText(detail,room),theme.label));
             }
-        } else if (item?.id) {
-            const date = new Date(item.time);
-            const stamp = date.toDateString() === now.toDateString() ? date.toTimeString().slice(0,5) :
-                date.toLocaleString('sv-SE',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).slice(date.getFullYear()===now.getFullYear()?5:0);
-            let room = columns-widthOf(line)-3;
-            if (room>=8) {
-                line.push(run(' │ ',theme.label));
-                if (room>=textWidth(stamp)+9) {
-                    line.push(run(stamp+' ',theme.label));
-                    room -= textWidth(stamp)+1;
-                }
-                if (room>=22) {
-                    line.push(run(item.id.slice(0,8)+' ',colors[i]));
-                    room -= 9;
-                }
-                line.push(run(fitText(item.subject,room),theme.label));
-            }
+        } else if (item?.id && available>=8) {
+            line.push(run(' │ ',theme.label));
+            if (lead) line.push(run(pad(stampFor(item).slice(-lead),lead)+' ',theme.label));
+            line.push(run(item.id.slice(0,8),colors[i]));
+            const room = columns-widthOf(line)-1;
+            if (room>0) line.push(run(' '+fitText(item.subject,room),theme.label));
         }
         rows.push(...wrapGroup(line,columns));
     }

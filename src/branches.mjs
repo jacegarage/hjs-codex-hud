@@ -24,7 +24,7 @@ export function taskView(task, dev, {counts,names,conflicts}) {
     const preview = files.join('、') + (total>files.length ? ' 等 '+total+' 项' : '');
     if (counts.U) return {...task,state:'! 冲突 '+counts.U,detail:preview};
     if (same) return {...task,state:codes ? '开发中' : '已就绪', codes, total,
-        detail:codes ? codes+' · '+preview : '基于 '+dev.name+' · '+task.id.slice(0,8)};
+        base:codes ? undefined : dev.name, detail:codes ? codes+' · '+preview : '基于 '+task.id.slice(0,8)+'（'+dev.name+'）'};
     return codes ? {...task,state:'开发中 '+codes, codes, total} : task;
 }
 
