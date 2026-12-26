@@ -11,7 +11,7 @@ export function flowStatus(phase, a, b, returned = false) {
     if (![a,b].every(n=>Number.isSafeInteger(n) && n>=0)) return '提交计数无效';
     if (a && b) return '↑'+a+' ↓'+b+' 分叉';
     if (a) return '↑'+a+' 待'+phase;
-    if (phase === '交回' && returned) return '✓ 已交回';
+    if (phase === '交回' && returned) return b ? '✓ 已交回 · 集成新增 '+b : '✓ 已交回';
     return b ? '↓'+b+' 落后' : '= 同步';
 }
 

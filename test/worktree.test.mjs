@@ -143,6 +143,15 @@ test('会话分支、交回记录、分叉和多种终端宽度', async t => {
     const panel = await read('active');
     assert.equal(panel.task.reclaimed,true);
     assert.equal(panel.back,'✓ 已交回');
+    git('worktree','add','-q',devTree,'demo/dev');
+    for (const n of [1,2]) {
+        git('-C',devTree,'commit','--allow-empty','-qm','自动采集 '+n,'--no-gpg-sign');
+        const later = await read('active');
+        assert.equal(later.task.id,head);
+        assert.equal(later.back,'✓ 已交回 · 集成新增 '+n);
+        assert.equal(later.publish,'↑'+(n+1)+' 待交付');
+    }
+    git('worktree','remove',devTree);
     const missing = join(repo,'.git','hjs-hud-last-'+hudKey('missing'));
     for (const receipt of [{branch:'demo/dev',head},{branch:'demo/fix/x',head:'f'.repeat(40)}]) {
         writeFileSync(missing,JSON.stringify(receipt));
@@ -192,6 +201,8 @@ test('保留任意原始提交标题，只有列宽不足才截断', async ()=>{
 test('冲突只计冲突项，双向分叉、回执和缓存分别核对',async()=>{
     const {workspaceStatus,flowStatus,remoteStatus}=await import('../src/branches.mjs');
     assert.equal(workspaceStatus({counts:{U:2,'?':3}}),'! 冲突 2');
+    assert.equal(flowStatus('交回',0,3,false),'↓3 落后');
+    assert.equal(flowStatus('交回',0,12,true),'✓ 已交回 · 集成新增 12');
     assert.equal(flowStatus('交回',1,2,true),'↑1 ↓2 分叉');
     assert.equal(flowStatus('交回',1,0,true),'↑1 待交回');
     assert.equal(flowStatus('交付',0,3),'↓3 落后');
@@ -228,7 +239,7 @@ test('各阶段保留方向、列宽和两个汉字的角色，回收时保留�
             assert.deepEqual(lines.slice(0,3).map(row=>row[0].width),[5,5,5]);
             assert.equal(new Set(lines.slice(0,3).map(row=>row[1].width)).size,1);
             const out=lines.map(line=>line.map(x=>x.text).join('')).join('\n');
-            const done = ['returned','delivered'].includes(key);
+            const done = ['returned','advanced','delivered'].includes(key);
             assert.equal(out.includes('worktree'),key!=='empty');
             assert.equal(out.includes('worktree 已回收'),done);
             if(done) {
@@ -241,6 +252,10 @@ test('各阶段保留方向、列宽和两个汉字的角色，回收时保留�
             }
             if(key==='active') { assert.match(out,/无新提交/); assert.match(out.split('\n')[0],/M2 A1|3项/); }
             if(key==='conflict') assert.match(out,/↑1 ↓1 分叉/);
+            if(key==='advanced') {
+                assert.match(out,/✓ 已交回 · 集成新增 1/);
+                assert.match(branchRows(panel,width,E4B,new Date(),true)[0].map(r=>r.text).join(''),/集成新增 1/);
+            } else assert.doesNotMatch(out,/集成新增/);
             if(key==='returned') assert.match(out,/开发→集成 ✓ 已交回/);
             if(width>=100 && key==='ongoing') assert.match(out,/开发中 M2 .*fix\(search\):/);
         }

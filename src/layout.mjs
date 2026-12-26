@@ -317,7 +317,13 @@ export function branchRows(panel, columns, theme, now, compact = false) {
         const tail = (task ? (task.reclaimed ? '' : ' │ '+task.state)+' │ 开发→集成 '+back : '')+' │ 集成→主线 '+publish;
         const prefix = origin ? origin+' ' : '';
         const name = fitText(label, Math.max(0,columns-textWidth(tail)-textWidth(prefix)));
-        const summary = name ? tail : tail.slice(3);
+        let summary = name ? tail : tail.slice(3);
+        const room = columns-textWidth(prefix+name);
+        if (task?.reclaimed && back.startsWith('✓ 已交回 · ') && textWidth(summary)>room) {
+            const delta = back.slice('✓ 已交回 · '.length);
+            summary = [summary,back+' │ '+publish,back,'已交回 '+delta,delta]
+                .find(candidate=>textWidth(candidate)<=room) || '已交回';
+        }
         return [[{...run(fitText(prefix,columns),originInk,true),gitLabel:true},run(name,colors[0]),run(fitText(summary,columns-textWidth(prefix+name)),theme.label)]];
     }
     const pad = (s,n) => s+' '.repeat(Math.max(0,n-textWidth(s)));
