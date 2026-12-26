@@ -119,7 +119,7 @@
 | `hjs-codex-hud-0.9.0.tgz` | `cxhud inline` | `cxhud` 或 `cxhud pane` |
 | `hjs-antigravity-hud-0.9.0.tgz` | `aghud inline` 或运行一次 `aghud install` 后启动 `agy` | `aghud` 或 `aghud pane` |
 
-以下两份可选附件专用于缺少完整 Kitty 键盘协议的 tmux，选择与你的 Mac 架构一致的一个即可。它们不是 HUD 安装包，由 `cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择并验证 SHA-256。
+以下两份可选附件专用于缺少完整 Kitty 键盘协议的 tmux，选择与你的 Mac 架构一致的一个即可。它们不是 HUD 安装包，由 `cchud tmux install --binary`、`cxhud tmux install --binary` 或 `aghud tmux install --binary` 自动选择并验证 SHA-256。
 
 | 可选分屏组件 | 适用场景 |
 |---|---|
