@@ -139,5 +139,6 @@ export function branchPalette(theme) {
     };
     const hues = dark ? ['#62e1e9','#c7a4ff','#86b8ff','#7edda5'] : ['#006b77','#6941a5','#254da0','#127146'];
     return [...hues.map((h,i)=>accessible(h,[theme.context,theme.project,theme.git,theme.context][i])),
-        ...[theme.warning,theme.critical,theme.label].map(x=>accessible(x,x))];
+        ...[theme.warning,theme.critical,theme.label].map(x=>accessible(x,x)),
+        dark ? accessible('#ff73ee','#ff73ee') : accessible('#a00082','#a00082')];
 }

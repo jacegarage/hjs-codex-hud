@@ -149,6 +149,7 @@ test('所有预设的三分支文字与背景保持对比，短号紧随时间',
     for(const name of Object.keys(themeCatalog())) for(const mode of ['light','dark']){
         const theme=themePreset(name,mode);
         const palette=branchPalette(theme);
+        assert.ok(!palette.slice(0,7).includes(palette[7]));
         assert.equal(new Set(palette.slice(0,3)).size,3);
         for(const fg of palette) for(const bg of theme.gradient.stops){
             const [lo,hi]=[lum(fg),lum(bg)].sort((a,b)=>a-b);
@@ -206,12 +207,14 @@ test('各阶段保留方向、列宽和两个汉字的角色，回收时保留�
             assert.equal(new Set(lines.slice(0,3).map(row=>row[1].width)).size,1);
             const out=lines.map(line=>line.map(x=>x.text).join('')).join('\n');
             const done = ['returned','delivered'].includes(key);
-            assert.equal(out.includes('独立工作树'),key!=='empty');
-            assert.equal(out.includes('独立工作树已回收'),done);
+            assert.equal(out.includes('worktree'),key!=='empty');
+            assert.equal(out.includes('worktree 已回收'),done);
             if(done) {
-                assert.ok(lines[3][0].text.startsWith('独立工作树已回收'));
+                assert.ok(lines[3][0].text.startsWith('worktree 已回收'));
                 const small = branchRows(panel,width,E4B,new Date(),true)[0];
-                assert.ok(small[0].text.startsWith('独立工作树已回收'));
+                assert.equal(lines[3][0].color,small[0].color);
+                assert.notEqual(lines[3][0].color,lines[0][0].color);
+                assert.ok(small[0].text.startsWith('worktree 已回收'));
                 assert.ok(small.reduce((sum,r)=>sum+r.width,0)<=width);
             }
             if(key==='active') { assert.match(out,/无新提交/); assert.match(out.split('\n')[0],/M2 A1|3项/); }

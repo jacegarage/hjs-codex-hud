@@ -6,19 +6,19 @@
 
 [Antigravity CLI](#antigravity-cli) · [Codex 插件](#codex-插件) · [终端安装](#homebrew) · [启动方式对照](#启动方式对照) · [主题预览](#主题预览) · [致谢](#致谢) · [版本下载](https://github.com/jacegarage/hjs-agent-hud/releases)
 
-![E4b 开发中，两项修改和一项新增尚未提交，集成另有一笔待交付](docs/e4b.png)
+![E4e 开发中，两项修改和一项新增尚未提交，集成另有一笔待交付](docs/e4e.png)
 
-*E4b · 开发中。三张图均来自离线交互页，使用虚构数据。*
+*E4e · 开发中。三张图均来自离线交互页，使用虚构数据。*
 
 ## 主题预览
 
-| B2b · 橙柚薄荷 · 已交回 | D3b · Nord 橙 · 已交付 |
+| B2e · 橙柚薄荷 · 已交回 | D3e · Nord 橙 · 已交付 |
 | --- | --- |
-| ![任务已回收，集成有两笔待交付](docs/b2b.png) | ![任务已回收，集成和主线指向同一提交](docs/d3b.png) |
+| ![任务已回收，集成有两笔待交付](docs/b2e.png) | ![任务已回收，集成和主线指向同一提交](docs/d3e.png) |
 
 [打开交互预览](https://jacegarage.github.io/hjs-agent-hud/) · [单文件 HTML](https://raw.githubusercontent.com/jacegarage/hjs-agent-hud/jace/main/docs/index.html)
 
-预览页可切换刚创建、开发中、提交后继续修改、已交回、已交付、冲突与分叉、集成有新提交、未绑定任务和普通仓库。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
+预览页默认使用方点（e），可切换刚创建、开发中、提交后继续修改、已交回、已交付、冲突与分叉、集成有新提交、未绑定任务和普通仓库。可以切换 20 套配色、5 种进度条、深浅底色和会话状态，再下载或复制 `theme.json` 应用到终端。也可以下载 HTML，用浏览器离线打开。
 
 ## 如何读三分支
 
@@ -26,7 +26,7 @@
 
 在采用个人分支的仓库运行 `git config --local hjs.hudPrefix jace`，按需替换前缀。运行 `git config --local --unset hjs.hudPrefix` 恢复普通视图。先体验可用 `cxhud preview --plain` 或 `aghud preview --plain`，示例不会读取你的仓库。
 
-**先确认改动写在哪里。** 底行出现“独立工作树”，说明 HUD 找到了本仓库登记的独立工作目录。它和日常目录分别保存工作文件与暂存区，共享提交和分支引用。在日常目录切换分支不会得到这个标记。回收后，底行首位改为“独立工作树已回收”。这条提示来自本会话的回执，说明曾经使用过独立目录。右边的“✓ 已交回”另行检查集成分支是否包含该提交。没有有效回执时不推断开发位置。
+**先确认改动写在哪里。** 底行出现“独立 worktree”，说明 HUD 找到了本仓库登记的独立工作目录。它和日常目录分别保存工作文件与暂存区，共享提交和分支引用。在日常目录切换分支不会得到这个标记。回收后，底行首位改为“worktree 已回收”。这条提示来自本会话的回执，说明曾经使用过独立目录。右边的“✓ 已交回”另行检查集成分支是否包含该提交。没有有效回执时不推断开发位置。
 
 ### 每行随进度变化
 
@@ -79,7 +79,7 @@
 
 分屏和内嵌都从同一份 Git 状态读取分支与文件计数。直接在工作树内启动，或宿主把当前目录切换到同仓库的工作树时，HUD 自动跟随。Codex 分屏还会读取结构化工具工作目录。仅在子进程里执行一次 cd，宿主可能仍报告启动目录。
 
-当宿主固定在原目录时，在当前会话的独立工作树内执行一次 `cxhud bind` 或 `aghud bind`。自动建树工具也可在建树后调用。Codex 使用 CODEX_THREAD_ID，Antigravity 使用 HJS_HUD_SESSION 或终端提供的 CMUX_SURFACE_ID、GHOSTTY_SURFACE_ID、TERM_SESSION_ID。内嵌模式没有终端标识时，可在启动前设置独有的 HJS_HUD_SESSION，确保子命令继承。每个会话在同一仓库只绑定一棵活动工作树。
+当宿主固定在原目录时，在当前会话的独立 worktree 内执行一次 `cxhud bind` 或 `aghud bind`。自动建树工具也可在建树后调用。Codex 使用 CODEX_THREAD_ID，Antigravity 使用 HJS_HUD_SESSION 或终端提供的 CMUX_SURFACE_ID、GHOSTTY_SURFACE_ID、TERM_SESSION_ID。内嵌模式没有终端标识时，可在启动前设置独有的 HJS_HUD_SESSION，确保子命令继承。每个会话在同一仓库只绑定一棵活动工作树。
 
 绑定仅在工作树专属 Git 目录创建以标识摘要命名的空文件。HUD 只接受同仓库仍登记的工作树。匹配不唯一时依据宿主目录，无法确定时沿用启动目录。回收工作树会一并移除标记，下次刷新恢复原目录当时检出的分支和改动数。
 

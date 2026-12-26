@@ -17,7 +17,7 @@ for (const [key,[label,hint]] of Object.entries(scenarios)) {
     const now = new Date(2026,0,7,12,25);
     const {panel} = demoGit(key,now);
     const widths = {};
-    if (panel) for (const width of [32,56,80,100]) {
+    if (panel) for (const width of [32,56,80,100,116,140]) {
         widths[width] = branchRows(panel,width,theme,now).map(row=>row.map(run=>{
             const color = keys.indexOf(run.color);
             if (color < 0) throw Error('Unknown branch ink');
