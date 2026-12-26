@@ -1,6 +1,6 @@
 {
   "name": "hjs-codex-hud",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "description": "Live terminal HUD and theme configuration for Codex on macOS",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",

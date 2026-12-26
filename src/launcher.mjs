@@ -226,11 +226,24 @@ export function supportsTitleForwarding(env = {}) {
     return isCmuxEnv(env) || isWarpEnv(env);
 }
 
+// Warp sends Kitty Super+key sequences in alternate-screen tmux instead of its legacy
+// "Within an Executing Command" bindings. Translate the four line-editing chords to
+// standard terminal control keys so Codex and Antigravity CLIs handle Cmd+arrows/delete.
+export const warpSuperKeyConfig = [
+    'bind-key -T root s-Left send-keys C-a',
+    'bind-key -T root s-Right send-keys C-e',
+    'bind-key -T root s-BSpace send-keys C-u',
+    'bind-key -T root s-DC send-keys C-k',
+    '',
+].join('\n');
+
 export function privateConfigFor(env, forwardTitle) {
-    if (!forwardTitle || !supportsTitleForwarding(env)) return privateTmuxConfig;
+    let config = privateTmuxConfig;
+    if (isWarpEnv(env)) config += warpSuperKeyConfig;
+    if (!forwardTitle || !supportsTitleForwarding(env)) return config;
     // Prefer the HUD-synced conversation title when present, otherwise fall back to the agent pane title
     // so the host tab/sidebar keeps the agent title even when the user selects the HUD pane.
-    return privateTmuxConfig + "set -g set-titles-string '#{?@hjs_hud_title,#{@hjs_hud_title},#{P:#{?@hjs_hud,,#{pane_title}}}}'\nset -g set-titles on\n";
+    return config + "set -g set-titles-string '#{?@hjs_hud_title,#{@hjs_hud_title},#{P:#{?@hjs_hud,,#{pane_title}}}}'\nset -g set-titles on\n";
 }
 
 // A private tmux server provides a portable split without touching the user's sessions or config.

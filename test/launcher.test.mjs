@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch, paneBackend, panePreference, privateConfigFor, privateTmuxConfig, privateTmuxExecutable } from '../src/launcher.mjs';
+import { launch, paneBackend, panePreference, privateConfigFor, privateTmuxConfig, privateTmuxExecutable, warpSuperKeyConfig } from '../src/launcher.mjs';
 import { sanitizeTitle, syncPrivateTmuxTitle } from '../src/pane.mjs';
 import { configureTmux } from '../src/tmux-setup.mjs';
 
@@ -41,23 +41,40 @@ test('prefer tmux by default and allow native cmux only on request', async () =>
     assert.throws(() => panePreference({ HJS_HUD_PANE_BACKEND: 'bad' }));
 });
 
-test('only opted-in cmux and Warp splits forward the session or agent title', () => {
+test('only opted-in cmux and Warp splits forward the session or agent title, and Warp translates Super edit keys', () => {
     assert.equal(privateConfigFor({}, true), privateTmuxConfig);
-    const hosts = [
+    const cmuxHosts = [
         { CMUX_WORKSPACE_ID: 'test' },
         { CMUX_SURFACE_ID: 'test' },
         { CMUX_PANEL_ID: 'test' },
         { CMUX_BUNDLE_ID: 'test' },
         { CMUX_BUNDLED_CLI_PATH: 'test' },
+    ];
+    for (const env of cmuxHosts) {
+        assert.equal(privateConfigFor(env, false), privateTmuxConfig);
+        const config = privateConfigFor(env, true);
+        assert.ok(!config.includes('s-Left'));
+        assert.ok(config.includes("set -g set-titles-string '#{?@hjs_hud_title,#{@hjs_hud_title},#{P:#{?@hjs_hud,,#{pane_title}}}}'"));
+        assert.match(config, /^set -g set-titles on$/m);
+    }
+    const warpHosts = [
         { WARP_TERMINAL_SESSION_UUID: 'test' },
         { WARP_CLIENT_VERSION: 'v0.2026' },
         { WARP_IS_LOCAL_SHELL_SESSION: '1' },
         { TERM_PROGRAM: 'WarpTerminal' },
         { __CFBundleIdentifier: 'dev.warp.Warp-Stable' },
     ];
-    for (const env of hosts) {
-        assert.equal(privateConfigFor(env, false), privateTmuxConfig);
+    for (const env of warpHosts) {
+        assert.equal(privateConfigFor(env, false), privateTmuxConfig + warpSuperKeyConfig);
         const config = privateConfigFor(env, true);
+        for (const line of [
+            'bind-key -T root s-Left send-keys C-a',
+            'bind-key -T root s-Right send-keys C-e',
+            'bind-key -T root s-BSpace send-keys C-u',
+            'bind-key -T root s-DC send-keys C-k',
+        ]) {
+            assert.ok(config.includes(line), line);
+        }
         assert.ok(config.includes("set -g set-titles-string '#{?@hjs_hud_title,#{@hjs_hud_title},#{P:#{?@hjs_hud,,#{pane_title}}}}'"));
         assert.match(config, /^set -g set-titles on$/m);
     }
